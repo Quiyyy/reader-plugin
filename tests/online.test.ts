@@ -6,10 +6,11 @@ import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { EventEmitter } from 'node:events';
+import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 import type { ClientRequest } from 'node:http';
 import { compileRule, documentContext, extract, select, template } from '../src/server/online/rules.js';
 import { importSources } from '../src/server/online/import.js';
-import { publicAddress, safeUrl, SafeHttpClient } from '../src/server/online/http.js';
+import { HTTP_LIMITS, publicAddress, safeUrl, SafeHttpClient } from '../src/server/online/http.js';
 import { OnlineSourceService } from '../src/server/online/service.js';
 import { ReaderService } from '../src/server/service.js';
 import { ReaderStore } from '../src/server/store.js';
@@ -18,7 +19,7 @@ import { fixtureServer, fixtureSource } from './online/fixture.js';
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); vi.useRealTimers(); });
 async function fixture(handler?: Parameters<typeof fixtureServer>[0]) { const server = await fixtureServer(handler); cleanups.push(server.close); return server; }
-async function setup() { const dir = await mkdtemp(join(tmpdir(), 'reader-online-test-')); cleanups.push(() => rm(dir, { recursive: true, force: true })); const f = await fixture(); const store = new ReaderStore(dir), online = new OnlineSourceService(store, f.client), service = new ReaderService(store, online); return { ...f, store, online, service, dir }; }
+async function setup(handler?: Parameters<typeof fixtureServer>[0]) { const dir = await mkdtemp(join(tmpdir(), 'reader-online-test-')); cleanups.push(() => rm(dir, { recursive: true, force: true })); const f = await fixture(handler); const store = new ReaderStore(dir), online = new OnlineSourceService(store, f.client), service = new ReaderService(store, online); return { ...f, store, online, service, dir }; }
 async function enable(online: OnlineSourceService, raw: any = fixtureSource) { const preview = await online.preview(JSON.stringify(raw)); await online.commit(preview.token); await online.manage(preview.sources[0]!.id, true); return preview.sources[0]!.id; }
 const signal = () => new AbortController().signal;
 
@@ -135,20 +136,36 @@ describe('public-only pinned HTTP client', () => {
     const http = new SafeHttpClient({ resolve: async () => [{ address: ++calls === 1 ? '8.8.8.8' : '127.0.0.1', family: 4 }], transport: (same.client as any).dependencies.transport });
     await expect(http.get('https://reader.example.com/start')).rejects.toThrow('DNS'); expect(calls).toBe(2);
   });
-  it('bounds bytes, rejects compression, handles GBK, aborts slow streams and DNS', async () => {
+  it('bounds declared, streamed and decoded bytes, handles GBK, aborts slow streams and DNS', async () => {
     const f = await fixture((req, res) => {
-      if (req.url === '/big') { res.setHeader('Content-Length', 3 * 1024 * 1024); res.end('big'); }
-      else if (req.url === '/zip') { res.setHeader('Content-Encoding', 'gzip'); res.end('compressed bomb'); }
-      else if (req.url === '/gbk') { res.setHeader('Content-Type', 'text/plain;charset=gbk'); res.end(Buffer.from([0xd6, 0xd0, 0xce, 0xc4])); }
-      else if (req.url === '/chunk') { res.end(Buffer.alloc(2 * 1024 * 1024 + 1)); }
+      if (req.url === '/big') { res.setHeader('Content-Length', HTTP_LIMITS.bytes + 1); res.end('big'); }
+      else if (req.url === '/zip') { res.setHeader('Content-Encoding', 'gzip'); res.end(gzipSync(Buffer.alloc(HTTP_LIMITS.bytes + 1))); }
+      else if (req.url === '/gbk') { res.writeHead(200, { 'Content-Type': 'text/plain;charset=gbk', 'Content-Encoding': 'deflate' }); res.end(deflateSync(Buffer.from([0xd6, 0xd0, 0xce, 0xc4]))); }
+      else if (req.url === '/chunk') { res.writeHead(200); res.write(Buffer.alloc(HTTP_LIMITS.bytes)); res.end('x'); }
       else { res.writeHead(200); res.write('slow'); }
     });
-    await expect(f.client.get('https://reader.example.com/big')).rejects.toThrow('2 MiB');
-    await expect(f.client.get('https://reader.example.com/zip')).rejects.toThrow('压缩');
-    await expect(f.client.get('https://reader.example.com/chunk')).rejects.toThrow('2 MiB');
+    for (const path of ['/big', '/zip', '/chunk']) {
+      await expect(f.client.get('https://reader.example.com' + path)).rejects.toThrow('8 MiB');
+      expect(f.requests.filter(url => url === path)).toHaveLength(1);
+    }
     expect((await f.client.get('https://reader.example.com/gbk')).text).toBe('中文');
     const controller = new AbortController(); const result = f.client.get('https://reader.example.com/slow', controller.signal); controller.abort(); await expect(result).rejects.toThrow();
     vi.useFakeTimers(); const pending = new SafeHttpClient({ resolve: () => new Promise(() => {}) }).get('https://reader.example.com'); const rejected = expect(pending).rejects.toThrow('超时'); await vi.advanceTimersByTimeAsync(10001); await rejected;
+  });
+  it('recovers a GET once using identity and never repeats a POST', async () => {
+    const f = await fixture((req, res) => {
+      if (req.headers['accept-encoding'] === 'identity' && req.url !== '/broken') { res.end('正文'); return; }
+      res.setHeader('Content-Encoding', req.url === '/unknown' ? 'unknown' : 'gzip');
+      res.end('invalid response');
+    });
+    for (const path of ['/corrupt', '/unknown']) {
+      expect((await f.client.get('https://reader.example.com' + path)).text).toBe('正文');
+      expect(f.requests.filter(url => url === path)).toHaveLength(2);
+    }
+    await expect(f.client.get('https://reader.example.com/broken')).rejects.toThrow('压缩响应');
+    expect(f.requests.filter(url => url === '/broken')).toHaveLength(2);
+    await expect(f.client.post('https://reader.example.com/post', 'q=x')).rejects.toThrow('压缩响应');
+    expect(f.requests.filter(url => url === '/post')).toHaveLength(1);
   });
   it('caps concurrency/queue and releases cancelled slots; bounds redirect loops', async () => {
     const f = await fixture((req, res) => { if (req.url === '/ok') res.end('ok'); else if (req.url === '/loop') { res.writeHead(302, { Location: '/loop' }); res.end(); } else res.write('waiting'); });
@@ -163,6 +180,20 @@ describe('public-only pinned HTTP client', () => {
 });
 
 describe('online source service and durable lazy reading', () => {
+  it('opens a compressed directory above 2 MiB and its first chapter in one add', async () => {
+    const toc = gzipSync('<!--' + ' '.repeat(3 * 1024 * 1024) + '--><div class="chapters"><a href="/one">第一章</a><a href="/two">第二章</a></div>');
+    const { online, requests } = await setup((req, res) => {
+      if (req.url === '/toc') { res.setHeader('Content-Encoding', 'GZip'); res.end(toc); return; }
+      res.setHeader('Content-Encoding', 'br');
+      res.end(brotliCompressSync('<div id="content">首章正文</div>'));
+    });
+    const sourceId = await enable(online);
+    const [{ revision }] = await online.listSources();
+    const book = await online.add({ sourceId, revision, title: '测试书', author: '', url: 'https://reader.example.com/book', tocUrl: 'https://reader.example.com/toc', intro: '' }, signal());
+    expect(book.document.chapters[0].paragraphs).toEqual(['首章正文']);
+    expect(book.document.chapters[1].loaded).toBe(false);
+    expect(requests).toEqual(['/toc', '/one']);
+  });
   it('requires preview, defaults disabled, deduplicates imports, and detects concurrent changes', async () => {
     const { online } = await setup(); const preview = await online.preview(JSON.stringify(fixtureSource));
     expect(await online.listSources()).toEqual([]); await online.commit(preview.token);

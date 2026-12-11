@@ -2,14 +2,62 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { request as httpRequest, type RequestOptions, type IncomingMessage, type ClientRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { Transform, Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
+import { ONLINE_PAGE_BYTES } from '../../shared/online.js';
 import { staticHeaders } from './request.js';
 import { SourceRateLimiter, type Rate } from './rate.js';
 import { normalizeEncoding } from '../importers.js';
 
-export const HTTP_LIMITS = Object.freeze({ timeout: 10000, bytes: 2 * 1024 * 1024, redirects: 3, addresses: 3, concurrent: 4, queue: 16 });
+export const HTTP_LIMITS = Object.freeze({ timeout: 10000, bytes: ONLINE_PAGE_BYTES, redirects: 3, addresses: 3, concurrent: 4, queue: 16 });
 class ConnectionFailure extends Error {}
+class CompressionError extends Error {}
+class ResponseSizeError extends Error {
+  constructor() { super(`响应超过 ${HTTP_LIMITS.bytes / (1024 * 1024)} MiB`); }
+}
 const retryableConnectionErrors = new Set(['ECONNRESET', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT', 'EPIPE']);
 type ResponseData = { redirectStatus?: number; location?: string; bytes?: Buffer; type?: string };
+async function readBody(response: IncomingMessage, signal: AbortSignal): Promise<Buffer> {
+  const encoding = response.headers['content-encoding']?.trim().toLowerCase();
+  let decoder: Transform | undefined;
+  switch (encoding) {
+    case undefined: case '': case 'identity': break;
+    case 'x-gzip': case 'gzip': decoder = createGunzip(); break;
+    case 'deflate': decoder = createInflate(); break;
+    case 'br': decoder = createBrotliDecompress(); break;
+    default: response.destroy(); throw new CompressionError(`不支持的响应压缩格式：${encoding}`);
+  }
+
+  let size = 0;
+  const chunks: Buffer[] = [];
+  const sink = new Writable({ write(chunk: Buffer, _encoding, done) {
+    size += chunk.length;
+    if (size > HTTP_LIMITS.bytes) return done(new ResponseSizeError());
+    chunks.push(chunk);
+    done();
+  } });
+  try {
+    if (decoder) {
+      let wireBytes = 0;
+      const countWire = new Transform({ transform(chunk: Buffer, _encoding, done) {
+        wireBytes += chunk.length;
+        if (wireBytes > HTTP_LIMITS.bytes) return done(new ResponseSizeError());
+        done(null, chunk);
+      } });
+      await pipeline(response, countWire, decoder, sink, { signal });
+    } else {
+      await pipeline(response, sink, { signal });
+    }
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof ResponseSizeError) throw error;
+    if (decoder) throw new CompressionError('压缩响应损坏或传输不完整', { cause: error });
+    throw new Error('响应传输中断', { cause: error });
+  }
+  return Buffer.concat(chunks, size);
+}
+
 export function publicAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 4) {
@@ -88,13 +136,21 @@ export class SafeHttpClient {
       policy = { ...policy, headers };
       const initialProtocol = url.protocol;
       const visited = new Set<string>();
+      let acceptEncoding = 'gzip, deflate, br';
       for (let redirects = 0; ; redirects++) {
         controller.signal.throwIfAborted();
         if (!origins.includes(url.origin)) throw new Error(`禁止跨域重定向：${url.origin} 未在允许集合中`);
         if (initialProtocol === 'https:' && url.protocol !== 'https:') throw new Error('禁止 HTTPS 降级重定向');
         if (visited.has(url.href)) throw new Error('检测到重定向循环');
         visited.add(url.href);
-        const result = await this.once(url, controller.signal, body, policy);
+        let result: ResponseData;
+        try {
+          result = await this.once(url, controller.signal, body, policy, acceptEncoding);
+        } catch (error) {
+          if (!(error instanceof CompressionError) || body !== undefined || acceptEncoding === 'identity') throw error;
+          acceptEncoding = 'identity';
+          result = await this.once(url, controller.signal, body, policy, acceptEncoding);
+        }
         if (result.location !== undefined) {
           if (redirects >= HTTP_LIMITS.redirects) throw new Error('重定向次数超过 3');
           if ([301, 302, 303].includes(result.redirectStatus!)) body = undefined;
@@ -125,7 +181,7 @@ export class SafeHttpClient {
       });
     } else this.active++;
   }
-  private async once(url: URL, signal: AbortSignal, body: string | undefined, policy: HttpPolicy): Promise<ResponseData> {
+  private async once(url: URL, signal: AbortSignal, body: string | undefined, policy: HttpPolicy, acceptEncoding: string): Promise<ResponseData> {
     const host = url.hostname.replace(/^\[|\]$/g, '');
     const resolved = isIP(host) ? [{ address: host, family: isIP(host) }] : await this.abortable((this.dependencies.resolve ?? (name => dnsLookup(name, { all: true, verbatim: true })))(host), signal);
     signal.throwIfAborted();
@@ -140,7 +196,7 @@ export class SafeHttpClient {
       try {
         await this.rates.wait(policy.sourceKey ?? url.origin, policy.rate, signal);
         signal.throwIfAborted(); policy.beforeRequest?.();
-        return await this.connect(url, signal, pinned, body, policy);
+        return await this.connect(url, signal, pinned, body, policy, acceptEncoding);
       }
       catch (error) {
         if (!(error instanceof ConnectionFailure) || signal.aborted || body !== undefined) throw error;
@@ -149,11 +205,11 @@ export class SafeHttpClient {
     }
     throw failure;
   }
-  private connect(url: URL, signal: AbortSignal, pinned: { address: string; family: number }, body: string | undefined, policy: HttpPolicy): Promise<ResponseData> {
+  private connect(url: URL, signal: AbortSignal, pinned: { address: string; family: number }, body: string | undefined, policy: HttpPolicy, acceptEncoding: string): Promise<ResponseData> {
     return new Promise((resolve, reject) => {
       const options: RequestOptions = {
         agent: false, method: body === undefined ? 'GET' : 'POST', signal, maxHeaderSize: 16384,
-        headers: { ...(!policy.headers?.accept ? { Accept: 'text/html,application/json,text/plain' } : {}), 'Accept-Encoding': 'identity', ...(!policy.headers?.['user-agent'] ? { 'User-Agent': 'Reader-Safe-Online/1' } : {}), ...policy.headers, ...(body === undefined ? {} : { 'Content-Type': `application/x-www-form-urlencoded; charset=${policy.charset ?? 'UTF-8'}`, 'Content-Length': String(Buffer.byteLength(body)) }) },
+        headers: { ...(!policy.headers?.accept ? { Accept: 'text/html,application/json,text/plain' } : {}), 'Accept-Encoding': acceptEncoding, ...(!policy.headers?.['user-agent'] ? { 'User-Agent': 'Reader-Safe-Online/1' } : {}), ...policy.headers, ...(body === undefined ? {} : { 'Content-Type': `application/x-www-form-urlencoded; charset=${policy.charset ?? 'UTF-8'}`, 'Content-Length': String(Buffer.byteLength(body)) }) },
         // Host/SNI/TLS retain the original hostname. Every connection uses only
         // the validated address, so a second DNS answer cannot rebind it.
         lookup: (_name: string, opts: any, callback: any) => opts?.all ? callback(null, [pinned]) : callback(null, pinned.address, pinned.family),
@@ -171,14 +227,10 @@ export class SafeHttpClient {
           return;
         }
         if (response.statusCode !== 200) { response.destroy(); reject(new Error(`HTTP ${response.statusCode ?? '未知'}；未绕过访问限制`)); return; }
-        if (response.headers['content-encoding'] && response.headers['content-encoding'] !== 'identity') { response.destroy(); reject(new Error('首版拒绝压缩响应（防止解压炸弹）')); return; }
-        if (Number(response.headers['content-length'] ?? 0) > HTTP_LIMITS.bytes) { response.destroy(); reject(new Error('响应超过 2 MiB')); return; }
+        if (Number(response.headers['content-length'] ?? 0) > HTTP_LIMITS.bytes) { response.destroy(); reject(new ResponseSizeError()); return; }
         const type = response.headers['content-type'] ?? '';
         if (type && !/^(text\/(html|plain)|application\/(json|xhtml\+xml))(?:;|$)/i.test(type)) { response.destroy(); reject(new Error('不支持的响应类型')); return; }
-        let size = 0; const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => { size += chunk.length; if (size > HTTP_LIMITS.bytes) { response.destroy(new Error('响应超过 2 MiB')); } else chunks.push(chunk); });
-        response.on('error', reject); response.on('aborted', () => reject(new Error('响应传输中断')));
-        response.on('end', () => resolve({ bytes: Buffer.concat(chunks), type }));
+        readBody(response, signal).then(bytes => resolve({ bytes, type }), reject);
       });
       request.on('error', (error: NodeJS.ErrnoException) => reject(signal.aborted ? signal.reason :
         retryableConnectionErrors.has(error.code ?? '') ? new ConnectionFailure('连接失败；请检查书源地址或稍后重试') : new Error('连接失败；请检查书源地址或稍后重试')));

@@ -3,6 +3,7 @@ import type { BookDetail } from './types.js';
 export type SyntaxStatus = 'supported' | 'partial' | 'blocked' | 'invalid';
 export type NetworkStatus = 'untested' | 'passed' | 'failed';
 export const ONLINE_SEARCH_PAGE_LIMIT = 10000;
+export const ONLINE_PAGE_BYTES = 8 * 1024 * 1024;
 export interface IncompleteLoad { stage: 'toc' | 'content'; pages: number; items: number; resumable: boolean; paused: boolean; }
 export class IncompleteLoadError extends Error {
   constructor(message: string, readonly incomplete: IncompleteLoad) { super(message); }

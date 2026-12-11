@@ -95,6 +95,7 @@ for (const width of [320, 390, 1280]) {
     expect(openedResponse.ok()).toBe(true);
     expect((await openedResponse.json()).isError).not.toBe(true);
     await expect(page.getByRole('heading', { name: '第一章 河岸', exact: true })).toBeVisible();
+    await expect(page.locator('.book-warnings')).toHaveCount(0);
     await page.getByRole('button', { name: '返回找书', exact: true }).click();
     await expect(page.getByRole('region', { name: '在线书籍详情' })).toBeVisible();
     await page.getByRole('button', { name: '返回搜索结果' }).click();

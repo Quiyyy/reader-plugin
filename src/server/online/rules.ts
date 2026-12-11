@@ -1,5 +1,6 @@
 import { DOMParser, Node as DomNode } from 'linkedom';
 import { Parser } from 'htmlparser2';
+import { ONLINE_PAGE_BYTES } from '../../shared/online.js';
 import { compileReplacement, replaceText, type Replacement } from './replacement.js';
 
 export class RuleError extends Error {
@@ -13,7 +14,7 @@ export type Rule = ({ kind: 'combined'; mode: 'or' | 'and'; rules: Rule[] } | { 
 const deny = (message: string): never => { throw new RuleError('blocked', message); };
 const invalid = (message: string): never => { throw new RuleError('invalid', message); };
 const forbiddenKeys = new Set(['__proto__', 'prototype', 'constructor']);
-export const RULE_LIMITS = Object.freeze({ bytes: 2 * 1024 * 1024, nodes: 20000, depth: 128, attributes: 128, name: 128, attributeValue: 8192, imageDataAttribute: 65536, results: 10000, work: 2_000_000, text: 4 * 1024 * 1024 });
+export const RULE_LIMITS = Object.freeze({ bytes: ONLINE_PAGE_BYTES, nodes: 20000, depth: 128, attributes: 128, name: 128, attributeValue: 8192, imageDataAttribute: 65536, results: 10000, work: 2_000_000, text: 4 * 1024 * 1024 });
 class Budget {
   private work = 0;
   private text = 0;
@@ -150,7 +151,7 @@ export function compileRule(input: string, list = false): Rule {
 }
 
 export function documentContext(body: string): Context {
-  if (Buffer.byteLength(body) > RULE_LIMITS.bytes) throw new Error('规则输入超过 2 MiB');
+  if (Buffer.byteLength(body) > RULE_LIMITS.bytes) throw new Error(`规则输入超过 ${RULE_LIMITS.bytes / (1024 * 1024)} MiB`);
   const budget = new Budget();
   if (/^\s*[\[{]/.test(body)) {
     // Bound JSON structure before allocating objects. Strings and escapes do
@@ -186,7 +187,7 @@ export function documentContext(body: string): Context {
     onattribute(name, value) {
       node(); if (++attributes > RULE_LIMITS.attributes) throw new Error('单个元素属性超过 128 项');
       // Some metadata pages embed a small cover/icon in an img src. It remains
-      // inert data: no decoding, display or fetch, and the 2 MiB page cap still
+      // inert data: no decoding, display or fetch, and the page size cap still
       // applies. Keep all other attributes (including SVG/active URIs) at 8 KiB.
       const bitmap = value.length <= RULE_LIMITS.imageDataAttribute && tag === 'img' && name.toLowerCase() === 'src' && /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(value);
       if (name.length > RULE_LIMITS.name || value.length > (bitmap ? RULE_LIMITS.imageDataAttribute : RULE_LIMITS.attributeValue)) throw new Error('DOM 属性长度预算超限');

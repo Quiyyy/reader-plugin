@@ -367,7 +367,7 @@ export class OnlineSourceService {
   }
   private async asDetail(book: RecordBook, chapterId = book.locator.chapterId): Promise<BookDetail> {
     const paragraphs = await this.cached(book, chapterId);
-    return { summary: this.summary(book), bookmarks: book.bookmarks, document: { id: book.id, title: book.title, author: book.author, format: 'online', tocComplete: !book.tocCheckpoint?.next, warnings: ['Legado 有界规则兼容；正文按章加载，在线进度按目录章节估算。搜索仅限当前章节，不包含其他已缓存章节，不自动下载全书。'], chapters: book.chapters.map(chapter => ({ id: chapter.id, title: chapter.title, paragraphs: chapter.id === chapterId ? paragraphs ?? [] : [], loaded: chapter.id === chapterId && !!paragraphs })) } };
+    return { summary: this.summary(book), bookmarks: book.bookmarks, document: { id: book.id, title: book.title, author: book.author, format: 'online', tocComplete: !book.tocCheckpoint?.next, warnings: [], chapters: book.chapters.map(chapter => ({ id: chapter.id, title: chapter.title, paragraphs: chapter.id === chapterId ? paragraphs ?? [] : [], loaded: chapter.id === chapterId && !!paragraphs })) } };
   }
   async add(detail: OnlineDetail, signal: AbortSignal): Promise<BookDetail> {
     const source = await this.source(detail.sourceId, detail.revision);

@@ -53,7 +53,7 @@ node scripts/audit-source-capabilities.mjs /path/to/user-provided/shuyuan.json
 
 每个操作一个 Worker、全局最多 4 个并行 Worker，来宾无文件、process/env、require、fetch、模块加载或 WebAssembly 接口。来宾 eval、Function 及普通/生成器/异步函数构造链被不可逆封闭，静态检查也拒绝动态编译/下载代码。新 VM 对每段求值创建，跨段只通过明确变量存取传递数据，不承诺共享任意 JS 全局对象。
 
-限制：32 Ki 字符脚本、16 MiB QuickJS 软堆、**32 MiB WASM 硬内存**、512 KiB 栈；500 ms 中断预算、2 s 脚本 Worker 强制终止、普通阶段 500 段、分页每页 15000 段/每批约 5 s 累计脚本墙钟、60 s 阶段上限。受信任模块/WASM 冷启动单独限制 10 s，收到 ready 后才发送第三方代码和开始执行计时；取消在初始化期间也生效。2 MiB 脚本输出，单阶段或分页批次最多 20 次实际连接/8 MiB 响应。HTTP 每次仍为 10 s/2 MiB、最多 3 次重定向；DNS 全地址检查、固定 IP、TLS 验证和取消保持。
+限制：32 Ki 字符脚本、16 MiB QuickJS 软堆、**32 MiB WASM 硬内存**、512 KiB 栈；500 ms 中断预算、2 s 脚本 Worker 强制终止、普通阶段 500 段、分页每页 15000 段/每批约 5 s 累计脚本墙钟、60 s 阶段上限。受信任模块/WASM 冷启动单独限制 10 s，收到 ready 后才发送第三方代码和开始执行计时；取消在初始化期间也生效。2 MiB 脚本输出，单阶段或分页批次最多 20 次实际连接/8 MiB 响应。HTTP 每次为 10 s/8 MiB（含解压后页面）、最多 3 次重定向；DNS 全地址检查、固定 IP、TLS 验证和取消保持。
 
 当前上游 [#271](https://github.com/justjake/quickjs-emscripten/issues/271) 报告大块分配未累计到软堆限制，因此额外注入有限最大值的 WebAssembly.Memory，测试反复分配小于软上限的块也必须被硬上限拒绝。[#261](https://github.com/justjake/quickjs-emscripten/issues/261) 是 async runtime 销毁顺序问题，因此使用 module.newContext 管理 runtime 生命周期。测试覆盖多次 ajax/销毁、OOM、死循环、灾难正则、恶意 toJSON、输出超限、取消，以及失败后新操作仍正常。
 
