@@ -9,7 +9,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Quiyyy/reader-plugin.git",
-        "sha": "5b7863fd6db5f9f01491afabf8360581c9954038"
+        "sha": "d432f792bd8773ec86f6fc954b8f1e061f5f0bf7"
       },
       "policy": {
         "installation": "NOT_AVAILABLE",
@@ -22,7 +22,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Quiyyy/reader-plugin.git",
-        "sha": "f5e38ca0ed5f4f7de87cb2f32790a9ced6a83011"
+        "sha": "0548638ef2edc6a5bf7969978307f575fe150e59"
       },
       "policy": {
         "installation": "NOT_AVAILABLE",
@@ -35,7 +35,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Quiyyy/reader-plugin.git",
-        "sha": "edde448c63a4ff039c23a3a3b4085fe35bcc1260"
+        "sha": "846503ea4cfec306029010ed84258438265153f9"
       },
       "policy": {
         "installation": "AVAILABLE",
@@ -48,7 +48,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Quiyyy/reader-plugin.git",
-        "sha": "685b97292be7f1ec10e4d8bac9fdbd309fe177d6"
+        "sha": "6a02c46af7991943b8a0e51ef715df5ff3659855"
       },
       "policy": {
         "installation": "AVAILABLE",
@@ -61,7 +61,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Quiyyy/reader-plugin.git",
-        "sha": "95a49884f8d2505ce73d6030bd0577d0294a8adf"
+        "sha": "c8ce2f1dc459273ac0f27324b7aaf04a73760859"
       },
       "policy": {
         "installation": "AVAILABLE",
@@ -74,7 +74,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Quiyyy/reader-plugin.git",
-        "sha": "bdef03b8b9312698e6456647b341da38cff4e5b3"
+        "sha": "faf5689e8232a02edee5ce030d3f22435d2457f5"
       },
       "policy": {
         "installation": "AVAILABLE",
