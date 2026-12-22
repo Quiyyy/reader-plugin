@@ -63,12 +63,20 @@ export const NoteAI=forwardRef<NoteChatHandle,Props>(function NoteAI({obscured=f
   const selectBot=(id:string)=>{if(busy)throw Error('回复结束后再切换 Bot');const model=bots.bots.find(bot=>bot.id===id)?.model??null;options.current={botId:id,model};setBot(id);setModel(model);dirty.current=true;cache();clearTimeout(timer.current);timer.current=setTimeout(()=>void flushRef.current(),650);};
   const selectModel=(value:string|null)=>{options.current={...options.current,model:value};setModel(value);dirty.current=true;cache();clearTimeout(timer.current);timer.current=setTimeout(()=>void flushRef.current(),650);};
   const reportMention=()=>{if(composing.current||!input.current)return;mentionState.update(input.current.selectionStart===input.current.selectionEnd?findMention(input.current.value,input.current.selectionStart,true):undefined);};
+  const mentionCaret=useRef<number|null>(null);
+  useLayoutEffect(()=>{
+    const at=mentionCaret.current;
+    if(at===null||!input.current)return;
+    mentionCaret.current=null;
+    input.current.focus({preventScroll:true});
+    input.current.setSelectionRange(at,at);
+  },[prompt]);
   const pickMention=(item:MentionItem)=>{
     if(!mention)return;
     try{if(draft.current.slice(mention.from,mention.to)!=='@'+(mention.raw??mention.query))throw Error('插入位置已变化，请重新输入 @');
       if(item.kind==='bot')selectBot(item.id);
       if(item.source){if(!sourceIds.current.includes(item.id)&&sourceIds.current.length>=8)throw Error('最多附加 8 个原文引用');sourceIds.current=[...new Set([...sourceIds.current,item.id])];setChosenSources(sourceIds.current);}
-      const inserted=item.kind==='date'?item.value+' ':'';change(draft.current.slice(0,mention.from)+inserted+draft.current.slice(mention.to));const at=mention.from+inserted.length;mentionState.close();requestAnimationFrame(()=>{input.current?.focus({preventScroll:true});input.current?.setSelectionRange(at,at);});
+      const inserted=item.kind==='date'?item.value+' ':'';change(draft.current.slice(0,mention.from)+inserted+draft.current.slice(mention.to));mentionCaret.current=mention.from+inserted.length;mentionState.close();
     }catch(reason){mentionState.close();setError(errorText(reason));setDetails(true);}
   };
   const send=async()=>{

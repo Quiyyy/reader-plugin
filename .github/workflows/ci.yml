@@ -103,9 +103,9 @@ jobs:
             Reader Windows 中文/artifacts/*.png
             Reader Windows 中文/test-results/
   marketplace-native:
-    # Windows ARM can finish every test yet exceed 30 minutes during artifact
-    # upload/cleanup. Keep per-test limits, but allow the full job to finish.
-    timeout-minutes: ${{ matrix.target == 'win32-arm64' && 45 || 30 }}
+    # Intel macOS and Windows ARM need time for native packaging, the full
+    # browser suite and evidence upload on slower hosted runners.
+    timeout-minutes: ${{ (matrix.target == 'win32-arm64' || matrix.target == 'darwin-x64') && 45 || 30 }}
     strategy:
       fail-fast: false
       matrix:

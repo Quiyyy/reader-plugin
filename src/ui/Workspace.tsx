@@ -3,7 +3,7 @@ import { SettingsPage } from './SettingsPage';
 import {WorkspaceSearch} from './WorkspaceSearch';
 import type {SettingsSection,ReadingSettingsController} from './settings-types';
 import {defaultKeyboard,editableTarget,eventShortcut,type KeyboardSettings} from '../shared/keyboard';
-import { useCallback,useEffect,useMemo,useRef,useState,type CSSProperties } from 'react';
+import { useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties } from 'react';
 import { ArrowLeft,ArrowRight,BookOpen,Check,Highlighter,Keyboard,LoaderCircle,MessageSquare,MoreHorizontal,NotebookPen,Plus,Search,Settings2,Sparkles,Trash2,Upload,X } from 'lucide-react';
 import { App } from './App';
 import { PdfReader } from './PdfReader';
@@ -72,7 +72,15 @@ export function WorkspacePage({api,page,visible,focused,snapshot:sharedSnapshot,
   useEffect(()=>api.onBeforeClose?.(async()=>{if(annotationDirtyRef.current||annotationLock.current)throw Error('批注尚未保存');await retryProgress(activeBookId.current);if([...failedProgress.current.keys()].some(id=>id!==activeBookId.current))throw Error('仍有未保存的阅读位置');}),[api]);
   const canLeave=async()=>{if(!guardAnnotation())return false;if(readerGuard.current&&!await readerGuard.current()){setError('阅读位置未保存，请先重试保存');return false;}if(guard.current&&!await guard.current()){setError('请先保存或保留当前笔记草稿');return false;}return true;};
   const openSettings=async(section:SettingsSection)=>{if(settingsOpen){setSettingsSection(section);return;}try{await sortWrites.current;if(readerGuard.current&&!await readerGuard.current())return;if(guard.current&&!await guard.current())return;settingsFocus.current=document.activeElement as HTMLElement;setSettingsSection(section);setSettingsVisited(true);setSettingsOpen(true);setMobileNav(false);}catch(reason){setError(errorText(reason));}};
-  const closeSettings=()=>{setSettingsOpen(false);setAppearance(undefined);requestAnimationFrame(()=>{if(view==='online')return;if(settingsFocus.current?.isConnected)settingsFocus.current.focus({preventScroll:true});else root.current?.querySelector<HTMLElement>('.study-route [aria-label="笔记正文"],.study-route [aria-label="设置"]')?.focus({preventScroll:true});});};
+  const closeSettings=()=>{setSettingsOpen(false);setAppearance(undefined);};
+  useLayoutEffect(()=>{
+    if(settingsOpen||!settingsFocus.current)return;
+    const previous=settingsFocus.current;
+    settingsFocus.current=null;
+    if(view==='online')return;
+    const target=previous.isConnected?previous:root.current?.querySelector<HTMLElement>('.study-route [aria-label="笔记正文"],.study-route [aria-label="设置"]');
+    target?.focus({preventScroll:true});
+  },[settingsOpen,view]);
   const readingSaved=(value:typeof defaultSettings)=>{initialSettings.current=value;setLibrary(previous=>({...previous,settings:value}));readingSettings.current?.apply(value);};
   const saveSort=(value:'visited'|'name')=>{setLibrarySort(value);sortWrites.current=sortWrites.current.catch(()=>{}).then(async()=>{await study.call('reader_preferences',{patch:{librarySort:value}});await refreshRef.current();});void sortWrites.current.catch(reason=>setError(errorText(reason)));};
   useEffect(()=>{if(snapshot.preferences?.librarySort)setLibrarySort(snapshot.preferences.librarySort);},[snapshot.preferences?.librarySort]);

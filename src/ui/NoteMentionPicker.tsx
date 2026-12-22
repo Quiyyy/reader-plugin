@@ -38,13 +38,26 @@ export function NoteMentionPicker(props:Props){
   },[id]);
   useLayoutEffect(()=>{const owner=props.owner();if(active>=0)owner?.setAttribute('aria-activedescendant',optionId(active));else owner?.removeAttribute('aria-activedescendant');const row=panel.current?.querySelector<HTMLElement>('[aria-selected=true][role=option]'),list=panel.current?.querySelector<HTMLElement>('.note-mention-options');if(row&&list){const a=row.getBoundingClientRect(),b=list.getBoundingClientRect();if(a.top<b.top)list.scrollTop-=b.top-a.top;else if(a.bottom>b.bottom)list.scrollTop+=a.bottom-b.bottom;}},[active,category,props.query]);
   useLayoutEffect(()=>{
-    const place=()=>{const element=panel.current,owner=latest.current.owner();if(!element||!owner?.isConnected)return;
-      let rect;try{rect=latest.current.rect();}catch{return latest.current.onClose();}if(!rect||rect.bottom<0||rect.top>innerHeight)return latest.current.onClose();
+    let frame=0;
+    const place=(initial=false)=>{
+      const element=panel.current,owner=latest.current.owner();if(!element||!owner?.isConnected)return;
+      let rect;try{rect=latest.current.rect();}catch{return latest.current.onClose();}
+      if(!rect)return latest.current.onClose();
+      if(rect.bottom<0||rect.top>innerHeight){
+        // Chromium may scroll the caret into view just after the input event.
+        if(!initial)return latest.current.onClose();
+        element.style.visibility='hidden';
+        frame=requestAnimationFrame(()=>place());
+        return;
+      }
+      element.style.visibility='';
       const box=element.getBoundingClientRect();element.style.left=Math.max(8,Math.min(innerWidth-box.width-8,rect.left))+'px';
       element.style.top=Math.max(8,Math.min(innerHeight-box.height-8,rect.bottom+box.height+8<=innerHeight-8?rect.bottom+8:rect.top-box.height-8))+'px';
     };
-    const scroll=(event:Event)=>{if(!(event.target instanceof Node)||!panel.current?.contains(event.target))place();};
-    place();window.addEventListener('resize',place);window.addEventListener('scroll',scroll,true);return()=>{window.removeEventListener('resize',place);window.removeEventListener('scroll',scroll,true);};
+    const reposition=(event:Event)=>{if(!(event.target instanceof Node)||!panel.current?.contains(event.target))place();};
+    place(true);
+    window.addEventListener('resize',reposition);window.addEventListener('scroll',reposition,true);
+    return()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',reposition);window.removeEventListener('scroll',reposition,true);};
   },[props.query,category,items.length]);
   return <div className="note-mention-picker" ref={panel}>
     <div className="note-mention-tabs" role="tablist" aria-label="插入类型">{categories.map(value=><button type="button" role="tab" aria-selected={value.id===category} tabIndex={value.id===category?0:-1} key={value.id} data-category={value.id} onMouseDown={event=>event.preventDefault()} onClick={()=>{setCategory(value.id);props.owner()?.focus({preventScroll:true});}}>{value.label}</button>)}</div>

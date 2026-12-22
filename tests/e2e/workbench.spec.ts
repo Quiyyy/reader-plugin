@@ -87,7 +87,24 @@ test('workbench layout is independent of appearance, responsive and preserves re
   }
   // A dragged window must remain inside the viewport after its width changes.
   const head=(await page.locator('[data-workspace-page][data-visible=true] .study-chat-head').boundingBox())!;await page.mouse.move(head.x+180,head.y+15);await page.mouse.down();await page.mouse.move(700,110,{steps:5});await page.mouse.up();await page.setViewportSize({width:800,height:700});
-  let box=(await chat.boundingBox())!;expect(box.x+box.width).toBeLessThanOrEqual(800);expect(box.y+box.height).toBeLessThanOrEqual(700);
-  for(const width of [390,320]){await page.setViewportSize({width,height:844});box=(await chat.boundingBox())!;expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);expect(box.y+box.height).toBeLessThanOrEqual(844);await expect(page.getByLabel('阅读问题',{exact:true})).toBeInViewport();await expect(page.getByRole('button',{name:'交给原生对话',exact:true})).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await page.screenshot({animations:'disabled',path:`artifacts/workbench-chat-${width}.png`});}
+  // Pane layout and the chat's position update in successive ResizeObservers.
+  const expectChatInside = async (width:number,height:number) => {
+    await expect(async()=>{
+      const box=(await chat.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x+box.width).toBeLessThanOrEqual(width);
+      expect(box.y+box.height).toBeLessThanOrEqual(height);
+    }).toPass({timeout:5000});
+  };
+  await expectChatInside(800,700);
+  for(const width of [390,320]){
+    await page.setViewportSize({width,height:844});
+    await expectChatInside(width,844);
+    await expect(page.getByLabel('阅读问题',{exact:true})).toBeInViewport();
+    await expect(page.getByRole('button',{name:'交给原生对话',exact:true})).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({animations:'disabled',path:`artifacts/workbench-chat-${width}.png`});
+  }
   expect(errors).toEqual([]);
 });

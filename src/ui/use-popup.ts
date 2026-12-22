@@ -29,7 +29,12 @@ export function usePopup(options:Options){
     const key=(event:KeyboardEvent)=>{
       if(event.defaultPrevented||event.cancelBubble||event.isComposing||event.keyCode===229||topLayer(document,event.target)!==layer)return;
       const current=latest.current,owner=current.owner?.()??previous;
-      if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close('escape');return;}
+      if(event.key==='Escape'){
+        // Browser-rendered select pickers deliver Escape to an option in the
+        // document. Let the picker close before its owning dialog.
+        if(event.target instanceof HTMLOptionElement && event.target.closest('select'))return;
+        event.preventDefault();event.stopImmediatePropagation();close('escape');return;
+      }
       if(current.onKey?.(event)){event.preventDefault();event.stopImmediatePropagation();return;}
       if(event.key!=='Tab')return;
       if(current.kind==='menu'||current.kind==='autocomplete'){

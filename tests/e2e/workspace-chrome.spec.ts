@@ -36,7 +36,10 @@ for(const format of ['library','txt','epub','pdf'] as const)test(`${format} and 
     const values=(await chrome(page)).sort((a,b)=>a.page.x-b.page.x);expect(values[1]!.page.x-values[0]!.page.right).toBe(1);
     const divider=page.getByRole('separator',{name:'调整左右分栏'});expect((await divider.boundingBox())!.width).toBe(9);expect(await divider.evaluate(el=>getComputedStyle(el,'::before').width)).toBe('1px');
     for(const pane of await page.locator('[data-visible=true]').all())expect(await pane.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-    if(width===1280){const dismiss=page.getByRole('button',{name:'关闭操作提示'});if(await dismiss.count())await dismiss.click();await page.screenshot({path:`artifacts/workspace-chrome-${format}.png`});}
+    if(width===1280){
+      // An import notice can expire between locating and clicking it.
+      await page.screenshot({path:`artifacts/workspace-chrome-${format}.png`,style:'.reader-tabs-toast { visibility: hidden; }'});
+    }
   }
   // Controls stay functional after moving PDF view tools into the status bar.
   if(format==='pdf'){await page.getByRole('button',{name:'放大页面'}).click();await page.getByRole('button',{name:'旋转页面'}).click();await expect(page.locator('.pdf-loading')).toHaveCount(0);}

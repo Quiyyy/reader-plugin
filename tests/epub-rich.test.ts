@@ -99,7 +99,7 @@ describe('structured EPUB safety and preservation', () => {
     await store.saveSettings({...legacy,theme:'dark'});
     expect((await new ReaderStore(directory).settings()).epub).toEqual(epub);
     expect((await service.open(first.summary.id)).state.location).toEqual(opened.state.location);
-  });
+  }, 15_000); // Imports and durable multi-book writes on hosted Windows.
 
   it('does not guess duplicated legacy text, and remaps only after explicit legacy progress changes', async () => {
     const bytes = await epubFixture({ 'EPUB/story.xhtml': '<html><body><h1>Title</h1><p>Repeated</p><p>Repeated</p><p>Unique final</p></body></html>' });

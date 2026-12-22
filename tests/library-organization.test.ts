@@ -67,7 +67,7 @@ describe('library organization',()=>{
     await expect(s.call('reader_library_move',{items:[{kind:'folder',id:duplicate.id,revision:duplicate.revision}],folderId:null})).rejects.toThrow('同名');expect(await readFile(path)).toEqual(prior);
     await expect(s.call('reader_library_visit',{kind:'book',id:note.id})).rejects.toThrow();
     await expect(s.call('reader_library_move',{items:[{kind:'book',id:'f'.repeat(64),revision:0}],folderId:null})).rejects.toThrow('书籍不存在');
-  }));
+  }), 15_000); // Multiple durable writes and failed transactions on hosted Windows.
   it('mixes books, notebooks and folders by visits and excludes invalid move targets',()=>using(async(s)=>{
     const book=await s.store.importBook('书籍.txt',Buffer.from('第一章\n\n排序示例。'));
     const a=(await s.workspace.store.folderSave({name:'A',parentId:null})).value,b=(await s.workspace.store.folderSave({name:'B',parentId:a.id})).value,c=(await s.workspace.store.folderSave({name:'C',parentId:b.id})).value;

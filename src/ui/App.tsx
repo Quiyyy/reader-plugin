@@ -268,10 +268,15 @@ export function App({ onOpenSettings,registerSettings,keyboardOverride,searchTar
     setNavigation({ locator: nextLocator, token: ++navTokenRef.current });
     setPanel(null); setSaveState(failedProgressRef.current.has(next.document.id) ? 'error' : 'saved'); if (!failedProgressRef.current.size) setSaveError(''); setBookmarkError(''); setBookQuery(searchTarget?.query??'');
     updateSummary(next.summary);
-    requestAnimationFrame(() => { if (!readingRef.current?.closest('[data-workspace-page][data-focused="false"]')) readingRef.current?.focus(); });
   }, [updateSummary]);
 
   useEffect(()=>{if(initialBook)showBook(initialBook);},[initialBook,showBook]);
+
+  // Focus the newly mounted reader before a toolbar click can take ownership.
+  useLayoutEffect(() => {
+    const reading = readingRef.current;
+    if (reading && !reading.closest('[data-workspace-page][data-focused="false"]')) reading.focus({ preventScroll: true });
+  }, [book?.document.id, epubLegacy]);
 
   useEffect(() => api.onExternalBook?.(next => {
     const request = ++openRequestRef.current;
