@@ -1,11 +1,11 @@
 import { RE2JS } from 're2js';
+import { ONLINE_PAGE_BYTES } from '../../shared/online.js';
 
 export interface Replacement { expression: RE2JS; replacement: string; }
-export interface OutputBudget { spend(amount?: number): void; output(length: number): void; }
 // Pure JS RE2 objects can be garbage-collected; keep only a small LRU cache.
 // No source pattern ever reaches the native backtracking RegExp engine.
 const expressions = new Map<string, RE2JS | Error>();
-export const REPLACEMENT_LIMITS = Object.freeze({ pattern: 512, replacement: 512, input: 131072, output: 262144, matches: 512, expressions: 64, program: 1024 });
+export const REPLACEMENT_LIMITS = Object.freeze({ pattern: 512, replacement: 512, expressions: 64, program: 1024 });
 function boundedPattern(pattern: string) {
   for (const match of pattern.matchAll(/(?<!\\)\{([^}]*)\}/g)) {
     if (!/^\d{1,2}(?:,\d{1,2})?$/.test(match[1])) throw Error('计数重复仅支持 0–99 的有限区间');
@@ -42,30 +42,21 @@ export function compileReplacement(value: string): Replacement {
   if (expression instanceof Error) throw expression;
   return { expression, replacement };
 }
-export function replaceText(value: string, rule: Replacement, budget: OutputBudget): string {
-  if (value.length > REPLACEMENT_LIMITS.input) throw new Error('替换输入超过 128 Ki 字符');
+export function replaceText(value: string, rule: Replacement): string {
   const { expression, replacement } = rule, matcher = expression.matcher(value);
-  const chunks: string[] = []; let length = 0, offset = 0, count = 0;
-  const append = (part: string) => {
-    length += part.length;
-    if (length > REPLACEMENT_LIMITS.output) throw new Error('替换输出超过 256 Ki 字符');
-    budget.output(part.length); chunks.push(part);
-  };
+  const groups = /\$\d/.test(replacement);
+  let output = '', offset = 0;
   try {
-    for (;;) {
-      // A conservative input × compiled-program charge also bounds repeated
-      // scans. The page budget is shared with DOM matching and other fields.
-      budget.spend((value.length + 1) * expression.programSize());
-      if (!matcher.find()) break;
-      if (++count > REPLACEMENT_LIMITS.matches) throw new Error('替换匹配次数超过 512');
-      append(value.slice(offset, matcher.start())); append(replacement.replace(/\$(\d)/g, (_m, index: string) => matcher.group(Number(index)) ?? ''));
+    while (matcher.find()) {
+      output += value.slice(offset, matcher.start());
+      output += groups ? replacement.replace(/\$(\d)/g, (_m, index: string) => matcher.group(Number(index)) ?? '') : replacement;
       offset = matcher.end();
+      // Limit expansion by a source rule, not the length of the original text
+      // or the number of ads, spaces or line breaks it can remove.
+      if (output.length - offset > ONLINE_PAGE_BYTES) throw new Error('书源替换生成的额外文本过大');
     }
-    append(value.slice(offset));
-    return chunks.join('');
+    return output + value.slice(offset);
   } finally {
-    // Retain the small compiled program, not per-pattern DFA/matcher caches.
-    // Extraction is synchronous, so no other call can be using these caches.
     expression.reset();
   }
 }

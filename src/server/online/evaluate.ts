@@ -1,4 +1,4 @@
-import { compileRule, documentContext, extract, select, RuleError } from './rules.js';
+import { compileRule, documentContext, extract, select, RuleError, type Rule } from './rules.js';
 import { compileReplacement, replaceText } from './replacement.js';
 import { chain, validateScript } from './script-syntax.js';
 import { ScriptSession, type ScriptGlobals } from './script.js';
@@ -29,18 +29,21 @@ export function inspectRule(input: string, list = false, replacement = false) {
 }
 export class RuleEvaluator {
   saveScope: (scope: string) => void = () => {};
-  private steps = 0;
+  private readonly compiled = new Map<string, Rule>();
   constructor(readonly script: ScriptSession, public globals: ScriptGlobals) {}
-  // Each bounded page owns its field work; a long directory must not exhaust
-  // a budget intended to stop one hostile document. CPU/session guards remain.
-  async beginPage() { this.steps = 0; await this.script.beginPage(); }
+  private compile(input: string, list = false) {
+    const key = (list ? 'list:' : 'text:') + input;
+    let rule = this.compiled.get(key);
+    if (!rule) { rule = compileRule(input, list); this.compiled.set(key, rule); }
+    return rule;
+  }
   private async interpolate(input: string, context: any, preserveKeyPage = false, regexLiteral = false): Promise<string> {
     let output = '', end = 0;
     for (const match of input.matchAll(/\{\{([\s\S]*?)\}\}/g)) {
       output += input.slice(end, match.index);
       const expression = match[1].trim();
       if (preserveKeyPage && ['key', 'page'].includes(expression)) output += match[0];
-      else if (/^(?:@@|\$[.\[])/.test(expression)) output += extract(compileRule(expression.replace(/^@@/, '')), contextOf(context)).join('\n');
+      else if (/^(?:@@|\$[.\[])/.test(expression)) output += extract(this.compile(expression.replace(/^@@/, '')), contextOf(context)).join('\n');
       else { const value = text(await this.script.run(expression, data(context), data(context), this.globals)); output += regexLiteral ? value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : value; }
       end = match.index! + match[0].length;
     }
@@ -55,7 +58,8 @@ export class RuleEvaluator {
     return this.interpolate(text(result), undefined, true);
   }
   async rule(input: string, context: any, list = false): Promise<any[]> {
-    if (++this.steps > 15000) throw Error('阶段规则次数超限');
+    // A directory normally evaluates the same two scalar rules on every row.
+    if (!list && !/@js:|<js>|\{\{/i.test(input)) return extract(this.compile(input), contextOf(context));
     let result: any = context;
     const parts = chain(input);
     for (let i = 0; i < parts.length; i++) {
@@ -73,7 +77,7 @@ export class RuleEvaluator {
           result = split < 0 ? expanded : this.replace(expanded.slice(0, split), expanded.slice(split));
         } else {
           const ctx = contextOf(result);
-          result = list ? select(compileRule(expanded, true), ctx, { strictJson: true }) : extract(compileRule(expanded), ctx);
+          result = list ? select(this.compile(expanded, true), ctx, { strictJson: true }) : extract(this.compile(expanded), ctx);
         }
       }
     }
@@ -89,8 +93,7 @@ export class RuleEvaluator {
     return rows[0];
   }
   private replace(value: string, rule: string) {
-    let work = 0, output = 0;
-    return replaceText(value, compileReplacement(rule), { spend(n = 1) { if ((work += n) > 2_000_000) throw Error('替换工作预算超限'); }, output(n) { if ((output += n) > 4 * 1024 * 1024) throw Error('替换输出超限'); } });
+    return replaceText(value, compileReplacement(rule));
   }
   async clean(value: string, rule: string, context: any) { return this.replace(value, await this.interpolate(rule, context, false, true)); }
 }

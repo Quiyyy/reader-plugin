@@ -194,6 +194,48 @@ describe('online source service and durable lazy reading', () => {
     expect(book.document.chapters[1].loaded).toBe(false);
     expect(requests).toEqual(['/toc', '/one']);
   });
+  it('opens a compressed single-page 25,000-chapter book, navigates and restores the last chapter offline', async () => {
+    const rows = Array.from({ length: 25000 }, (_, i) => `<li><a href="/chapter/${i}" title="目录项">第${i+1}章</a></li>`).join('\n');
+    const toc = gzipSync(`<!doctype html><html><body><ul class="list ccss">${rows}<li><a href="/chapter/0">重复</a></li></ul></body></html>`);
+    const { online, requests, dir, client, setOffline } = await setup((req, res) => {
+      if (req.url === '/toc') { res.setHeader('Content-Encoding', 'gzip'); res.end(toc); return; }
+      res.end(`<div id="content"><p>正文 ${req.url}</p></div>`);
+    });
+    const sourceId = await enable(online, { ...fixtureSource, ruleToc: { chapterList: '.ccss a[href]', chapterName: '@text', chapterUrl: '@href' } });
+    const [{ revision }] = await online.listSources();
+    const started = performance.now();
+    const first = await online.add({ sourceId, revision, title: '长目录', author: '', url: 'https://reader.example.com/book', tocUrl: 'https://reader.example.com/toc', intro: '' }, signal());
+    console.log('25k TOC and first body (ms)', Math.round(performance.now() - started));
+    expect(first.document.chapters).toHaveLength(25000);
+    expect(first.document.chapters[0]).toMatchObject({ title: '第1章', paragraphs: ['正文 /chapter/0'] });
+    expect(first.document.tocComplete).toBe(true);
+    expect(requests).toEqual(['/toc', '/chapter/0']);
+    const last = first.document.chapters.at(-1)!;
+    expect(last).toMatchObject({ title: '第25000章', loaded: false });
+    const id = first.summary.id, loc = { chapter: 24999, chapterId: last.id, paragraph: 0 };
+    await online.chapter(id, last.id, signal());
+    await online.saveProgress(id, loc); await online.addBookmark(id, loc, '最后一章');
+    const refreshed = await online.refresh(id, signal());
+    expect(refreshed.summary.locator).toEqual(loc);
+    setOffline(true);
+    const restored = await new OnlineSourceService(new ReaderStore(dir), client).open(id, signal());
+    expect(restored.summary.locator).toEqual(loc);
+    expect(restored.bookmarks[0].locator).toEqual(loc);
+    expect(restored.document.chapters.at(-1)?.paragraphs).toEqual(['正文 /chapter/24999']);
+    expect(requests).toEqual(['/toc', '/chapter/0', '/chapter/24999', '/toc']);
+  }, 30000);
+  it('reads a large JSON directory and caches an entire long chapter without truncating paragraphs', async () => {
+    const toc = JSON.stringify({ entries: Array.from({ length: 10001 }, (_, i) => ({ name: '章' + i, link: '/chapter/' + i })) });
+    const body = '<div id="content">' + ('长'.repeat(30) + '\n').repeat(50000) + '完</div>';
+    const { online, requests } = await setup((req, res) => res.end(req.url === '/toc' ? toc : body));
+    const sourceId = await enable(online, { ...fixtureSource, ruleToc: { chapterList: '$.entries[*]', chapterName: '$.name', chapterUrl: '$.link' } });
+    const [{ revision }] = await online.listSources();
+    const book = await online.add({ sourceId, revision, title: '长章', author: '', url: 'https://reader.example.com/book', tocUrl: 'https://reader.example.com/toc', intro: '' }, signal());
+    expect(book.document.chapters.at(-1)?.title).toBe('章10000');
+    expect(book.document.chapters[0].paragraphs).toHaveLength(50001);
+    expect((await online.open(book.summary.id, signal())).document.chapters[0].paragraphs.at(-1)).toBe('完');
+    expect(requests).toEqual(['/toc', '/chapter/0']);
+  }, 15000);
   it('requires preview, defaults disabled, deduplicates imports, and detects concurrent changes', async () => {
     const { online } = await setup(); const preview = await online.preview(JSON.stringify(fixtureSource));
     expect(await online.listSources()).toEqual([]); await online.commit(preview.token);

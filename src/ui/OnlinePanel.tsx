@@ -93,6 +93,7 @@ export function OnlinePanel({ api, active, onOpen, onClose, settingsOnly=false, 
     const retained = only ? results.filter(r => !targets.some(s => s.id === r.sourceId)) : [];
     void run('正在找书', async (request, current) => {
       const found = [...retained], errors: Failure[] = []; let cursor = 0;
+      const seen = new Set(found.map(item => item.sourceId + item.url));
       // At most three sources in flight; cancellation also prevents queued work.
       await Promise.all(Array.from({ length: Math.min(3, targets.length) }, async () => {
         while (cursor < targets.length && current()) {
@@ -100,7 +101,10 @@ export function OnlinePanel({ api, active, onOpen, onClose, settingsOnly=false, 
           try {
             const data = await api.search(source.id, key.trim(), nextPage, request());
             if (!current()) return;
-            for (const item of data) if (!found.some(r => r.sourceId === item.sourceId && r.url === item.url)) found.push(item);
+            for (const item of data) {
+              const id = item.sourceId + item.url;
+              if (!seen.has(id)) { seen.add(id); found.push(item); }
+            }
             setResults([...found]);
           } catch (e) { if (current()) { errors.push({ source, message: messageOf(e) }); setFailures([...errors]); } }
         }

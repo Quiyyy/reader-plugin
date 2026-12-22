@@ -153,6 +153,16 @@ button { border: 0; }
 .panel-caption { color: var(--muted); font-size: 10px; margin: 0 0 16px; }
 .chapter-list { display: flex; flex-direction: column; gap: 3px; }
 .chapter-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; background: transparent; color: var(--muted); text-align: left; border-radius: 5px; padding: 11px 10px; font-size: 12px; line-height: 1.65; }
+.reader-panel:has(.chapter-list.long) { display: flex; flex-direction: column; }
+.reader-panel:has(.chapter-list.long) > .text-button { align-self: flex-start; }
+.chapter-search { flex: none; margin: 10px 0; padding: 7px 9px; }
+.reader-panel .chapter-search input:focus-visible { outline: none; }
+.chapter-search > span { white-space: nowrap; font-size: 11px; }
+.chapter-list.long { display: block; overflow-y: auto; scrollbar-width: thin; flex: 1; min-height: 88px; overflow-anchor: none; }
+.chapter-list.long .chapter-item { align-items: center; padding: 0 8px; }
+.chapter-list.long .chapter-number { width: auto; min-width: 3ch; padding-top: 0; }
+.chapter-list.long .chapter-item > span:nth-child(2) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chapter-list.long .current-dot { margin-top: 0; flex-shrink: 0; }
 .chapter-item:hover { background: var(--surface); color: var(--text); }
 .chapter-item.selected { color: var(--accent); background: var(--accent-tint); }
 .chapter-number { font-size: 10px; opacity: .65; padding-top: 1px; flex-shrink: 0; width: 16px; font-variant-numeric: tabular-nums; }

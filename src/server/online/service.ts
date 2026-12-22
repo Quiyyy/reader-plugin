@@ -1,5 +1,6 @@
 import {assertUnchanged} from '../sync/entities.js';
 import * as fs from 'node:fs/promises';
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -20,7 +21,7 @@ import { PaginationDraft, PaginationBoundaryError, PAGINATION_LIMITS, checkpoint
 const idSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const chapterSchema = z.object({ id: idSchema, title: z.string().max(500), url: z.string().max(4096) });
 const locatorSchema = z.object({ chapter: z.number().int().nonnegative(), paragraph: z.number().int().nonnegative(), chapterId: idSchema });
-const recordSchema = z.object({ version: z.literal(1), id: idSchema, sourceId: idSchema, revision: idSchema, url: z.string(), tocUrl: z.string(), tocCheckpoint: checkpointSchema.optional(), tocGeneration: z.string().optional(), title: z.string(), author: z.string(), chapters: z.array(chapterSchema).min(1).max(SOURCE_LIMITS.chapters), locator: locatorSchema, bookmarks: z.array(z.object({ id: z.string(), locator: locatorSchema, label: z.string(), createdAt: z.string() })).max(1000), addedAt: z.string(), lastReadAt: z.string().optional() });
+const recordSchema = z.object({ version: z.literal(1), id: idSchema, sourceId: idSchema, revision: idSchema, url: z.string(), tocUrl: z.string(), tocCheckpoint: checkpointSchema.optional(), tocGeneration: z.string().optional(), title: z.string(), author: z.string(), chapters: z.array(chapterSchema).min(1), locator: locatorSchema, bookmarks: z.array(z.object({ id: z.string(), locator: locatorSchema, label: z.string(), createdAt: z.string() })).max(1000), addedAt: z.string(), lastReadAt: z.string().optional() });
 type RecordBook = z.infer<typeof recordSchema>;
 type Toc = RecordBook['chapters'];
 interface TocContinuation { checkpoint?: PaginationCheckpoint; accept(state: PaginationCheckpoint): void; }
@@ -28,8 +29,6 @@ interface RuleControl {
   signal: AbortSignal;
   restore(state?: RuleState): void;
   snapshot(): RuleState;
-  usage(): { requests: number; bytes: number };
-  resumeUsage(requests: number, bytes: number): void;
 }
 const missing = (error: unknown) => (error as NodeJS.ErrnoException)?.code === 'ENOENT';
 const err = (error: unknown) => error instanceof Error ? error.message : '联网操作失败';
@@ -149,22 +148,20 @@ export class OnlineSourceService {
     });
     return this.store.locked(`online-rule-${source.report.id}`, async () => {
       const controller = new AbortController(), abort = () => controller.abort(signal.reason);
-      let requests = 0, bytes = 0, priorRequests = 0, priorBytes = 0;
-      const paginated = stage === 'toc' || stage === 'content';
-      const totalBytes = stage === 'toc' ? PAGINATION_LIMITS.tocBytes : PAGINATION_LIMITS.contentBytes;
+      let scriptRequests = 0, scriptBytes = 0;
       const origin = new URL(source.report.url).origin, origins = sourceOrigins(source.raw, source.report.url);
       const defaults = staticHeaders(source.raw.header), rate = parseRate(source.raw.concurrentRate);
       const statePath = join(this.directory, `variables-${source.report.id}-${source.report.revision}.json`);
       let saved: Record<string, Record<string, string>> = Object.create(null);
       try { saved = JSON.parse(await fs.readFile(statePath, 'utf8')); } catch (error) { if (!missing(error)) throw new Error('书源变量存储损坏'); }
       const scope = globals?.chapter?.url ? `chapter:${globals.chapter.url}` : globals?.book?.bookUrl ? `book:${globals.book.bookUrl}` : 'source';
-      const fetchPage = async (input: string) => {
+      const fetchPage = async (input: string, fromScript = false) => {
         controller.signal.throwIfAborted();
         await this.source(source.report.id, source.report.revision, source.generation);
         const request = searchRequest(input, rules.globals.key ?? '', rules.globals.page ?? 1);
         const url = allowedUrl(request.url, rules.globals.baseUrl, origins);
         const policy = { headers: { ...defaults, ...request.headers }, charset: request.charset, origins, rate, sourceKey: source.report.id,
-          beforeRequest: () => { if (++requests + priorRequests > PAGINATION_LIMITS.requests && paginated) throw new PaginationBoundaryError('分页累计请求超过 512 次，请检查书源规则'); if (requests > SCRIPT_LIMITS.requests) throw new Error('本批请求超过 20 次（含脚本、重定向和连接重试）'); } };
+          beforeRequest: () => { if (fromScript && ++scriptRequests > SCRIPT_LIMITS.requests) throw new Error('脚本请求超过 20 次（含重定向和连接重试）'); } };
         const response = request.method === 'POST' ? await this.http.post(url, request.body!, controller.signal, origin, policy) : await this.http.get(url, controller.signal, origin, policy);
         if (typeof source.raw.loginUrl === 'string' && /^https?:|^\//.test(source.raw.loginUrl)) {
           try {
@@ -172,7 +169,7 @@ export class OnlineSourceService {
             if (login.pathname !== '/' && login.origin === received.origin && login.pathname === received.pathname) throw new Error('网站跳转至登录入口；需要授权登录，已停止');
           } catch (error) { if ((error as Error).message.includes('登录入口')) throw error; }
         }
-        bytes += Buffer.byteLength(response.text); if (paginated && bytes + priorBytes > totalBytes) throw new PaginationBoundaryError(`分页响应合计超过 ${totalBytes / 1024 / 1024} MiB`); if (bytes > SCRIPT_LIMITS.networkBytes) throw Error('本批响应合计超过 8 MiB');
+        if (fromScript && (scriptBytes += Buffer.byteLength(response.text)) > SCRIPT_LIMITS.networkBytes) throw Error('脚本响应合计超过 8 MiB');
         // These two documented JSD assets can be injected into ordinary public
         // pages. Ignore only their exact paths as blocking signals; no page
         // script is executed/fetched. All other challenge markers still stop.
@@ -182,26 +179,28 @@ export class OnlineSourceService {
       };
       signal.addEventListener('abort', abort, { once: true }); if (signal.aborted) abort();
       const timer = setTimeout(() => controller.abort(new Error('规则阶段超时，请重试')), SCRIPT_LIMITS.sessionMs);
-      const script = new ScriptSession(controller.signal, async input => (await fetchPage(input)).text);
+      const script = new ScriptSession(controller.signal, async input => (await fetchPage(input, true)).text);
       script.variables = Object.assign(Object.create(null), saved.source, globals?.book?.bookUrl ? saved[`book:${globals.book.bookUrl}`] : {}, saved[scope]);
       const rules = new RuleEvaluator(script, { baseUrl: source.report.url, book: { origin, ...globals?.book }, source: { bookSourceUrl: source.report.url }, ...globals });
       // Internal snapshots, keyed by source revision and URL, cannot be supplied
       // via UI results. Search fields can pass java.put data to that book only.
       const changedScopes: RuleState['scopes'] = Object.create(null);
-      rules.saveScope = (scope: string) => { saved[scope] = changedScopes[scope] = { ...script.variables }; };
+      rules.saveScope = (scope: string) => {
+        if (Object.keys(script.variables).length) saved[scope] = changedScopes[scope] = { ...script.variables };
+        else delete saved[scope];
+      };
       const control: RuleControl = {
         signal: controller.signal,
         restore(state) { if (state) { script.variables = { ...state.variables }; Object.assign(saved, state.scopes); Object.assign(changedScopes, state.scopes); } },
         snapshot() { const state = { variables: { ...script.variables }, scopes: { ...changedScopes } }; if (Buffer.byteLength(JSON.stringify(state)) > 1024 * 1024) throw Error('分页规则状态超过 1 MiB'); return state; },
-        usage: () => ({ requests: priorRequests + requests, bytes: priorBytes + bytes }),
-        resumeUsage(count, size) { priorRequests = count; priorBytes = size; },
       };
       try {
         signal.throwIfAborted(); const result = await work(rules, fetchPage, control); controller.signal.throwIfAborted();
         await this.source(source.report.id, source.report.revision, source.generation);
-        saved[scope] = { ...script.variables };
-        if (Object.keys(saved).length > SOURCE_LIMITS.chapters + 1 || Buffer.byteLength(JSON.stringify(saved)) > 1024 * 1024) throw Error('书源持久变量超过 20001 作用域 / 1 MiB');
-        await atomicWrite(statePath, JSON.stringify(saved)); await update(); return result;
+        rules.saveScope(scope);
+        const variables = JSON.stringify(saved);
+        if (Buffer.byteLength(variables) > 1024 * 1024) throw Error('书源持久变量超过 1 MiB');
+        await atomicWrite(statePath, variables); await update(); return result;
       } catch (error) { if (!signal.aborted && !(error instanceof IncompleteLoadError && error.incomplete.paused)) await update(err(error)); throw error; }
       finally { script.close(); controller.abort(); clearTimeout(timer); signal.removeEventListener('abort', abort); }
     });
@@ -221,10 +220,10 @@ export class OnlineSourceService {
     try { const result = await rules.rule(this.rule(source, stage, field)!, context, true); if (!allowEmpty && !result.length) throw new Error('没有匹配到列表'); return result; }
     catch (error) { throw new Error(`${stageKeys[stage]}.${field}：${err(error)}`); }
   }
-  private url(source: Source, value: string, base: string, field: string): string {
+  private url(source: Source, value: string, base: string, field: string, origins = sourceOrigins(source.raw, source.report.url)): string {
     try {
-      if (field === 'ruleToc.chapterUrl' && new URL(value, base).hash) throw new Error('首版不支持以 URL 片段区分章节，未合并这些章节');
-      return allowedUrl(value, base, sourceOrigins(source.raw, source.report.url));
+      if (field === 'ruleToc.chapterUrl' && value.includes('#') && new URL(value, base).hash) throw new Error('首版不支持以 URL 片段区分章节，未合并这些章节');
+      return allowedUrl(value, base, origins);
     }
     catch (error) { throw new Error(`${field}：${err(error)}`); }
   }
@@ -253,7 +252,6 @@ export class OnlineSourceService {
         const url = this.url(source, (await this.values(rules, source, 'search', 'bookUrl', row, true))[0]!, response.url, 'ruleSearch.bookUrl');
         results.set(url, { sourceId, revision: source.report.revision, url, title, author });
         rules.saveScope(`book:${url}`);
-        if (results.size > 200) throw new Error('ruleSearch.bookList：结果超过 200 项');
       }
       rules.script.variables = sourceVariables;
       return [...results.values()];
@@ -276,24 +274,21 @@ export class OnlineSourceService {
     const loaded = checkpoint ? schema.safeParse(checkpoint.payload) : undefined;
     if (loaded && !loaded.success) { await draft.remove(); throw Error('分页续点损坏，已清除临时续点；原书籍不变，请重试'); }
     let items: T[] = loaded?.success ? loaded.data : [];
-    checkpoint ??= { version: 1, updatedAt: Date.now(), pages: 0, next: start, visited: [], fingerprints: [], requests: 0, bytes: 0, payload: [] };
+    checkpoint ??= { version: 1, updatedAt: Date.now(), pages: 0, next: start, visited: [], fingerprints: [], payload: [] };
     const state: PaginationCheckpoint = checkpoint;
-    control.restore(state.rules); control.resumeUsage(state.requests, state.bytes);
+    control.restore(state.rules);
     const began = Date.now(), visited = new Set(state.visited), fingerprints = new Set(state.fingerprints);
     const label = stage === 'toc' ? '目录' : '章节';
     const progress = () => ({ stage, pages: state.pages, items: items.length, resumable: true, paused: false });
-    const save = async () => { Object.assign(state, control.usage()); await this.store.locked('online-pagination-drafts', () => draft.save(state)); };
     try {
       for (let batch = 0; state.next; batch++) {
         control.signal.throwIfAborted();
-        if (batch >= PAGINATION_LIMITS.batchPages || Date.now() - began >= PAGINATION_LIMITS.batchMs || batch > 0 && rules.script.shouldPause) {
+        if (batch > 0 && (Date.now() - began >= PAGINATION_LIMITS.batchMs || rules.script.shouldPause || batch >= PAGINATION_LIMITS.batchPages)) {
           throw new IncompleteLoadError(`${label}尚未完成，已加载 ${state.pages} 页、${items.length} ${stage === 'toc' ? '章' : '段'}。已保存续点，可继续加载；原书籍和阅读进度未改动。`, { ...progress(), paused: true });
         }
-        if (state.requests >= PAGINATION_LIMITS.requests) throw new PaginationBoundaryError('分页累计请求已达 512 次，请检查书源规则');
-        if (state.pages >= PAGINATION_LIMITS.pages) throw new PaginationBoundaryError('分页超过 256 页总预算，请检查书源下一页规则');
         const url = this.url(source, state.next, start, `${stageKeys[stage]}.nextUrl`);
         if (visited.has(url)) throw new PaginationBoundaryError('检测到分页循环（重复链接）');
-        await rules.beginPage(); rules.globals.page = state.pages + 1;
+        await rules.script.beginPage(); rules.globals.page = state.pages + 1;
         const response = await fetchPage(url);
         if (response.url !== url && visited.has(response.url)) throw new PaginationBoundaryError('检测到分页循环（重定向回已读取页面）');
         const context = documentContext(response.text); rules.globals.baseUrl = response.url;
@@ -305,15 +300,15 @@ export class OnlineSourceService {
         if (links.length > 1) throw new PaginationBoundaryError(`${stageKeys[stage]}.${field}：匹配了多个不同下一页，请检查书源规则`);
         const combined = merge(items, values);
         if (stage === 'toc' && combined.length === items.length) throw new PaginationBoundaryError('目录下一页没有新增章节，请检查书源分页规则');
-        schema.parse(combined); control.signal.throwIfAborted();
+        schema.parse(values); control.signal.throwIfAborted();
         const snapshot = control.snapshot();
         visited.add(url); visited.add(response.url); fingerprints.add(fingerprint);
         items = combined;
         Object.assign(state, { pages: state.pages + 1, next: links[0] ?? '', payload: items, visited: [...visited], fingerprints: [...fingerprints], rules: snapshot });
-        await save();
         // The caller commits one complete TOC page and its continuation with the
         // book. Opening a known chapter never waits for the remaining directory.
         if (continuation) { continuation.accept(state); return items; }
+        if (state.next) await this.store.locked('online-pagination-drafts', () => draft.save(state));
       }
       continuation?.accept(state);
       return items;
@@ -321,28 +316,29 @@ export class OnlineSourceService {
       // Only complete pages are checkpointed. A failed current page is retried,
       // never presented as a complete directory or written into chapter cache.
       if (error instanceof PaginationBoundaryError) { await draft.remove(); throw new IncompleteLoadError(`${label}尚未完成：${err(error)}。已停止并清除临时续点，未覆盖原书籍或缓存；请更新书源后重试。`, { ...progress(), resumable: false }); }
-      if (state.pages) await save();
       if (error instanceof IncompleteLoadError) throw error;
       throw new IncompleteLoadError(`${label}尚未完成${state.pages ? `（已保留 ${state.pages} 页续点）` : ''}：${err(error)}。原书籍、缓存和进度未改动；可重试继续，规则错误请更新书源。`, progress());
     }
   }
   private async toc(source: Source, url: string, signal: AbortSignal, book: Record<string, unknown>, identity: unknown, continuation?: TocContinuation): Promise<Toc> {
     return this.tracked(source, 'toc', signal, async (rules, fetchPage, control) => {
-      return this.pages(rules, fetchPage, control, source, 'toc', this.url(source, url, source.report.url, 'tocUrl'), identity, z.array(chapterSchema).max(SOURCE_LIMITS.chapters), async (context, base) => {
-        const rows = await this.rows(rules, source, 'toc', 'chapterList', context), bookVariables = { ...rules.script.variables }, page: Toc = [];
+      return this.pages(rules, fetchPage, control, source, 'toc', this.url(source, url, source.report.url, 'tocUrl'), identity, z.array(chapterSchema), async (context, base) => {
+        const rows = await this.rows(rules, source, 'toc', 'chapterList', context), page: Toc = [];
+        const origins = sourceOrigins(source.raw, source.report.url), initial = rules.script.variables;
+        const serialized = JSON.stringify(initial);
         for (const row of rows) {
+          if (page.length && page.length % 512 === 0) await yieldToEventLoop();
           control.signal.throwIfAborted();
-          rules.script.variables = { ...bookVariables };
-          const url = this.url(source, (await this.values(rules, source, 'toc', 'chapterUrl', row, true))[0]!, base, 'ruleToc.chapterUrl');
+          rules.script.variables = initial;
+          const url = this.url(source, (await this.values(rules, source, 'toc', 'chapterUrl', row, true))[0]!, base, 'ruleToc.chapterUrl', origins);
           page.push({ id: hash(url), url, title: cleanTitle((await this.values(rules, source, 'toc', 'chapterName', row, true))[0]!) });
-          if (JSON.stringify(rules.script.variables) !== JSON.stringify(bookVariables)) rules.saveScope(`chapter:${url}`);
+          if (rules.script.variables !== initial && JSON.stringify(rules.script.variables) !== serialized) rules.saveScope(`chapter:${url}`);
         }
-        rules.script.variables = bookVariables;
+        rules.script.variables = initial;
         return page;
       }, (previous, page) => {
         const chapters = new Map(previous.map(chapter => [chapter.id, chapter]));
         for (const chapter of page) if (!chapters.has(chapter.id)) chapters.set(chapter.id, chapter);
-        if (chapters.size > SOURCE_LIMITS.chapters) throw new PaginationBoundaryError('目录超过 20000 章总预算');
         return [...chapters.values()];
       }, continuation);
     }, { book });
@@ -362,7 +358,7 @@ export class OnlineSourceService {
   }
   private cachePath(book: RecordBook, chapterId: string) { idSchema.parse(chapterId); return join(this.directory, 'cache', book.id, book.revision, `${chapterId}.json`); }
   private async cached(book: RecordBook, chapterId: string): Promise<string[] | undefined> {
-    try { return z.array(z.string()).min(1).max(50000).parse(JSON.parse(await fs.readFile(this.cachePath(book, chapterId), 'utf8'))); }
+    try { return z.array(z.string()).min(1).parse(JSON.parse(await fs.readFile(this.cachePath(book, chapterId), 'utf8'))); }
     catch (error) { if (missing(error)) return undefined; throw new Error('章节缓存损坏；未覆盖原缓存'); }
   }
   private async asDetail(book: RecordBook, chapterId = book.locator.chapterId): Promise<BookDetail> {
@@ -415,16 +411,17 @@ export class OnlineSourceService {
     if (await this.cached(book, chapterId)) return this.asDetail(book, chapterId);
     const source = await this.source(book.sourceId, book.revision);
     const paragraphs = await this.tracked(source, 'content', signal, async (rules, fetchPage, control) => {
-      return this.pages(rules, fetchPage, control, source, 'content', chapter.url, [id, chapterId, lifecycle], z.array(z.string()).max(50000), async context => {
+      return this.pages(rules, fetchPage, control, source, 'content', chapter.url, [id, chapterId, lifecycle], z.array(z.string()), async context => {
         const page: string[] = [];
-        for (const value of await this.values(rules, source, 'content', 'content', context, true)) page.push(...value.split(/\n+/).map(p => p.trim()).filter(Boolean));
+        for (const value of await this.values(rules, source, 'content', 'content', context, true)) {
+          for (const line of value.split(/\n+/)) {
+            const paragraph = line.trim();
+            if (paragraph) page.push(paragraph);
+          }
+        }
         if (!page.length) throw Error('ruleContent.content：正文为空');
         return page;
-      }, (previous, page) => {
-        const combined = [...previous, ...page];
-        if (combined.length > 50000 || combined.reduce((bytes, value) => bytes + Buffer.byteLength(value), 0) > 4 * 1024 * 1024) throw new PaginationBoundaryError('章节超过 4 MiB / 50000 段总预算');
-        return combined;
-      });
+      }, (previous, page) => previous.concat(page));
     }, { book: { origin: new URL(source.report.url).origin, bookUrl: book.url, name: book.title, author: book.author, durChapterTitle: chapter.title }, chapter: { title: chapter.title, url: chapter.url, index: book.chapters.indexOf(chapter) } });
     await this.store.locked('online-sources', () => this.store.locked(`online-${id}`, async () => {
       signal.throwIfAborted(); await this.source(book.sourceId, book.revision, source.generation);
@@ -457,7 +454,8 @@ export class OnlineSourceService {
       if (await this.store.lifecycle(id) !== lifecycle) throw new Error('书籍已移入或恢复自回收站，过期目录已丢弃');
       // A re-enabled source restarts its rules, but known chapters stay usable.
       if (continuing) { const known = new Set(chapters.map(c => c.id)); for (const chapter of current.chapters) if (!known.has(chapter.id)) chapters.push(chapter); }
-      const align = (loc: RecordBook['locator']) => { const chapter = chapters.findIndex(c => c.id === loc.chapterId); if (chapter < 0) throw new Error('新目录缺少进度或书签章节；旧目录已保留'); return { ...loc, chapter }; };
+      const positions = new Map(chapters.map((chapter, index) => [chapter.id, index]));
+      const align = (loc: RecordBook['locator']) => { const chapter = positions.get(loc.chapterId); if (chapter === undefined) throw new Error('新目录缺少进度或书签章节；旧目录已保留'); return { ...loc, chapter }; };
       current.locator = align(current.locator); current.bookmarks = current.bookmarks.map(b => ({ ...b, locator: align(b.locator) })); current.chapters = chapters; current.tocCheckpoint = tocCheckpoint?.next ? tocCheckpoint : undefined; current.tocGeneration = source.generation;
       await this.write(current); await this.clearPages(source, 'toc', book.tocUrl, ['refresh', id, lifecycle]); return this.asDetail(current);
     }));

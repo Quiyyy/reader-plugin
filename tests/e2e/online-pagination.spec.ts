@@ -30,7 +30,7 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
-test('a paginated next chapter retains the current chapter until complete and can continue by keyboard', async ({ page }) => {
+test('opens a 17-page chapter with one click', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const rpc = async (name: string, args: unknown) => (await (await page.request.post('/api/tool', { headers: { 'X-Reader-Client': 'preview' }, data: { name, arguments: args } })).json())._meta.reader;
   const raw = { ...fixtureSource, bookSourceName: '原创长章测试', bookSourceUrl: 'https://reader.example.com/long-content-source', ruleBookInfo: { ...fixtureSource.ruleBookInfo, tocUrl: '@js:"https://reader.example.com/long-content-toc"' } };
@@ -43,13 +43,6 @@ test('a paginated next chapter retains the current chapter until complete and ca
   await page.getByRole('button', { name: '开始阅读' }).click();
   await expect(page.getByRole('heading', { name: '第一章 河岸', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /下一章 原创长章/ }).click();
-  for (const count of [8, 16]) {
-    const resume = page.getByRole('button', { name: '继续加载章节', exact: true });
-    await expect(resume).toBeVisible(); await expect(page.locator('.pagination-notice')).toContainText(`已加载 ${count} 页`);
-    await expect(page.getByRole('heading', { name: '第一章 河岸', exact: true })).toBeVisible();
-    await expect(page.locator('[data-visible=true] .reading-paragraphs')).not.toContainText('原创长章第');
-    await resume.focus(); await page.keyboard.press('Enter');
-  }
   await expect(page.getByRole('heading', { name: '原创长章', exact: true })).toBeVisible();
   await expect(page.locator('[data-visible=true] .reading-paragraphs')).toContainText('原创长章第 17 页');
 });
@@ -91,4 +84,44 @@ test('neighbor cache returns immediately while progress saves are slow, and pref
   await expect(page.getByRole('heading', { name: '书库', exact: true })).toBeVisible();
   const library = await rpc('reader_list', {});
   expect(library.books.find((book: any) => book.id === added.summary.id)?.locator.chapter).toBe(0);
+});
+
+test('opens and navigates a 25,000-chapter directory on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rpc = async (name: string, args: unknown) => (await (await page.request.post('/api/tool', { headers: { 'X-Reader-Client': 'preview' }, data: { name, arguments: args } })).json())._meta.reader;
+  const raw = {
+    ...fixtureSource, bookSourceName: '原创单页长目录', bookSourceUrl: 'https://reader.example.com/wide',
+    ruleBookInfo: { ...fixtureSource.ruleBookInfo, tocUrl: '@js:"https://reader.example.com/wide-toc"' },
+    ruleToc: { chapterList: '.ccss a[href]', chapterName: '@text', chapterUrl: '@href' },
+  };
+  const preview = await rpc('reader_online_preview', { json: JSON.stringify(raw) });
+  await rpc('reader_online_commit', { token: preview.token });
+  await rpc('reader_online_enable', { id: preview.sources[0].id, enabled: true });
+  await page.goto('/');
+  await page.getByRole('tab', { name: '书库', exact: true }).click();
+  await openDiscovery(page);
+  await page.getByLabel('搜索书源').selectOption(preview.sources[0].id);
+  await page.getByLabel('在线搜索关键词').fill('原创');
+  await page.getByRole('button', { name: '搜索', exact: true }).click();
+  await page.getByRole('button', { name: /^原创河岸故事 Reader 测试作者/ }).click();
+  await page.getByRole('button', { name: '开始阅读' }).click();
+  await expect(page.getByRole('heading', { name: '原创第1章 河岸', exact: true })).toBeVisible({ timeout: 15000 });
+  const toc = page.getByRole('button', { name: '目录（T）', exact: true });
+  await toc.click();
+  const list = page.getByRole('navigation', { name: '章节目录' });
+  await expect(list.getByRole('button').first()).toContainText('原创第1章');
+  expect(await list.getByRole('button').count()).toBeLessThan(100);
+  await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(list.getByRole('button').last()).toContainText('原创第25000章');
+  const filter = page.getByLabel('查找章节');
+  await filter.fill('归途');
+  await expect(list.getByRole('button')).toHaveCount(1);
+  await filter.press('Enter');
+  await expect(page.getByRole('heading', { name: '原创第25000章 归途', exact: true })).toBeVisible();
+  await toc.click();
+  await expect(list.locator('[aria-current="location"]')).toBeInViewport();
+  await page.screenshot({ path: 'artifacts/large-directory-390.png' });
+  await filter.fill('12345');
+  await list.getByRole('button').first().click();
+  await expect(page.getByRole('heading', { name: '原创第12345章 河岸', exact: true })).toBeVisible();
 });

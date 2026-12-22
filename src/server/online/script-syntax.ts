@@ -1,6 +1,6 @@
 import { parse } from 'acorn';
 import { RuleError } from './rules.js';
-export const SCRIPT_LIMITS = Object.freeze({ code: 32768, memory: 16 * 1024 * 1024, stack: 512 * 1024, output: 2 * 1024 * 1024, variables: 32768, cpuMs: 500, commandMs: 2000, sessionMs: 60000, calls: 500, requests: 20, networkBytes: 8 * 1024 * 1024 });
+export const SCRIPT_LIMITS = Object.freeze({ code: 32768, memory: 16 * 1024 * 1024, stack: 512 * 1024, output: 2 * 1024 * 1024, variables: 32768, cpuMs: 500, commandMs: 2000, sessionMs: 60000, requests: 20, networkBytes: 8 * 1024 * 1024 });
 export type Part = { kind: 'js' | 'rule'; value: string };
 export function chain(input: string): Part[] {
   if (input.length > SCRIPT_LIMITS.code) throw new RuleError('blocked', '规则超过 32 Ki 字符');

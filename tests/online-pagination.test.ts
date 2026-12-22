@@ -69,6 +69,10 @@ async function setup(options: { pages?: number; rows?: number; contentPages?: nu
   const detail = { sourceId: source.report.id, revision: source.report.revision, url: 'https://reader.example.com/book', tocUrl: 'https://reader.example.com/toc', title: 'Original long fixture', author: 'Reader tests', intro: '' };
   return { dir, store, online, detail, state, ...server };
 }
+async function drafts(directory: string) {
+  try { return await readdir(join(directory, 'online-v1/pagination-v1')); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []; throw error; }
+}
 async function complete<T>(work: () => Promise<T>) {
   for (let attempt = 0; attempt < 40; attempt++) {
     try { return await work(); }
@@ -117,7 +121,7 @@ describe('bounded, resumable long directories and chapters', () => {
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     // Book-owned continuation survives disposable draft eviction and TTL expiry.
     record.tocCheckpoint.updatedAt = 0; await writeFile(recordPath, JSON.stringify(record));
-    await rm(join(f.dir, 'online-v1/pagination-v1'), { recursive: true });
+    await rm(join(f.dir, 'online-v1/pagination-v1'), { recursive: true, force: true });
     const restarted = trackOnline(new OnlineSourceService(new ReaderStore(f.dir), f.client));
     let book = await restarted.open(first.summary.id, signal());
     while (book.document.tocComplete === false) book = await restarted.refresh(book.summary.id, signal());
@@ -126,19 +130,19 @@ describe('bounded, resumable long directories and chapters', () => {
     expect(new Set(f.requests.filter(path => path.startsWith('/toc'))).size).toBe(40);
     expect(f.requests.filter(path => path.startsWith('/toc'))).toHaveLength(40);
     expect(f.requests.filter(path => path.startsWith('/chapter/'))).toEqual(['/chapter/0']);
-    expect(await readdir(join(f.dir, 'online-v1/pagination-v1'))).toEqual([]);
+    expect(await drafts(f.dir)).toEqual([]);
   }, 30_000);
 
-  it('resumes a 17-page original chapter without caching or displaying partial body text', async () => {
-    const f = await setup({ pages: 1, contentPages: 17 });
-    await expect(f.online.add(f.detail, signal())).rejects.toMatchObject({ incomplete: { stage: 'content', pages: 8, items: 8, paused: true } });
+  it('resumes a 25-page original chapter without caching or displaying partial body text', async () => {
+    const f = await setup({ pages: 1, contentPages: 25 });
+    await expect(f.online.add(f.detail, signal())).rejects.toMatchObject({ incomplete: { stage: 'content', pages: 20, items: 20, paused: true } });
     const [summary] = await f.online.listBooks();
     await expect(readdir(join(f.dir, 'online-v1/cache', summary.id))).rejects.toMatchObject({ code: 'ENOENT' });
     const restarted = trackOnline(new OnlineSourceService(new ReaderStore(f.dir), f.client));
     const book = await complete(() => restarted.open(summary.id, signal()));
-    expect(book.document.chapters[0].paragraphs).toHaveLength(17);
-    expect(book.document.chapters[0].paragraphs.at(-1)).toBe('Original paragraph on page 17.');
-    expect(f.requests.filter(path => path.startsWith('/chapter/'))).toHaveLength(17);
+    expect(book.document.chapters[0].paragraphs).toHaveLength(25);
+    expect(book.document.chapters[0].paragraphs.at(-1)).toBe('Original paragraph on page 25.');
+    expect(f.requests.filter(path => path.startsWith('/chapter/'))).toHaveLength(25);
   });
 
   it('keeps a good book, progress and bookmarks intact while refreshing; retries only the failed page', async () => {
@@ -166,7 +170,7 @@ describe('bounded, resumable long directories and chapters', () => {
     expect(await readFile(join(f.dir, 'online-v1', `${book.summary.id}.json`), 'utf8')).toBe(before);
     expect((await f.online.open(book.summary.id, signal())).document.chapters[0].loaded).toBe(true);
     expect(f.requests.length).toBeLessThanOrEqual(4);
-    expect(await readdir(join(f.dir, 'online-v1/pagination-v1'))).toEqual([]);
+    expect(await drafts(f.dir)).toEqual([]);
   });
 
   it('rejects duplicate body pages reached through changing URLs', async () => {
@@ -208,14 +212,12 @@ describe('bounded, resumable long directories and chapters', () => {
     expect(book.document.chapters.at(-1)!.title).toBe('Original chapter 599 / 1');
   }, 45_000);
 
-  it('stops an endless changing directory at the cumulative page budget across continuations', async () => {
-    const f = await setup({ pages: 1000, rows: 1 });
+  it('continues a manually requested directory beyond 256 pages without refetching known pages', async () => {
+    const f = await setup({ pages: 257, rows: 1 });
     let book = await f.online.add(f.detail, signal());
-    for (let page = 1; page < 256; page++) book = await f.online.refresh(book.summary.id, signal());
-    await expect(f.online.refresh(book.summary.id, signal())).rejects.toMatchObject({ incomplete: { pages: 256, resumable: false } });
-    expect(f.requests).toHaveLength(257); // 256 TOC pages + just the first body.
-    expect((await f.online.listBooks())[0].chapterCount).toBe(256);
-    // Windows hosted runners need time for 256 durable checkpoints. The page
-    // limit and the exact request count above remain the production assertions.
+    while (!book.document.tocComplete) book = await f.online.refresh(book.summary.id, signal());
+    expect(f.requests).toHaveLength(258);
+    expect(book.document.chapters.at(-1)?.title).toBe('Original chapter 256');
+    expect((await f.online.listBooks())[0].chapterCount).toBe(257);
   }, 60_000);
 });

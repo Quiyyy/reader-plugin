@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { compileRule, documentContext, extract, select } from '../src/server/online/rules.js';
 
-describe('synchronous rule resource budgets', () => {
+describe('large online pages and pathological input', () => {
   it('bounds repeated regex compilation/matching under a 128 MiB heap', async () => {
     const code = `
       import assert from 'node:assert/strict';
@@ -28,19 +28,21 @@ describe('synchronous rule resource budgets', () => {
     expect(extract(compileRule('.book a@href'), context)).toEqual(['book.html']);
     expect(extract(compileRule('@text'), documentContext('Plain text'))).toEqual(['Plain text']);
   });
-  it('rejects deep HTML, huge attributes, entity fanout and JSON before DOM/object allocation', () => {
+  it('distinguishes deep structures from wide documents and long text', () => {
     expect(() => documentContext('<div>'.repeat(5000) + 'hello' + '</div>'.repeat(5000))).toThrow('深度');
-    expect(() => documentContext(`<div ${Array.from({ length: 129 }, (_, i) => `a${i}`).join(' ')}></div>`)).toThrow('属性');
-    expect(() => documentContext('<div class="' + 'a '.repeat(5000) + '"></div>')).toThrow('属性长度');
-    expect(() => documentContext('<' + 'a'.repeat(129) + '></' + 'a'.repeat(129) + '>')).toThrow('名称预算');
-    expect(() => documentContext('<div>' + '&amp;'.repeat(20001) + '</div>')).toThrow('节点');
-    expect(() => documentContext('['.repeat(129) + '0' + ']'.repeat(129))).toThrow('JSON 结构');
-    expect(() => documentContext('[' + '0,'.repeat(20001) + '0]')).toThrow('JSON 结构');
+    expect(() => documentContext('['.repeat(129) + '0' + ']'.repeat(129))).toThrow('深度');
+    const attributes = Array.from({ length: 150 }, (_, i) => `a${i}`).join(' ');
+    const html = `<div ${attributes} class="${'a '.repeat(5000)}">${'&amp;'.repeat(50000)}</div>`;
+    expect(extract(compileRule('div@text'), documentContext(html))).toEqual(['&'.repeat(50000)]);
   });
-  it('caps JSON and CSS collectors before the 10001st append, including indexed CSS', () => {
-    expect(() => select(compileRule('$[*]'), new Array(10001).fill('x'))).toThrow('10000');
-    expect(() => select(compileRule('div', true), documentContext('<div></div>'.repeat(10001)))).toThrow('10000');
-    expect(() => select(compileRule('div@tag.a.0', true), documentContext('<div><a>x</a></div>'.repeat(10001)))).toThrow(/预算|10000/);
+  it('keeps every JSON, CSS, indexed and combined result even beyond argument-spread limits', () => {
+    const json = documentContext('[' + '0,'.repeat(150000) + '1]');
+    expect(select(compileRule('$[*]'), json)).toHaveLength(150001);
+    expect(extract(compileRule('$[*]&&$[0]'), json)).toHaveLength(150002);
+    const doc = documentContext('<div><a>x</a></div>'.repeat(10001));
+    expect(select(compileRule('div', true), doc)).toHaveLength(10001);
+    expect(select(compileRule('div@tag.a.0', true), doc)).toHaveLength(10001);
+    expect(select(compileRule('@css:div,div', true), doc)).toHaveLength(10001);
   });
   it('deduplicates overlapping ancestor scopes in document encounter order', () => {
     const context = documentContext('<div id="a"><div id="b"><div id="c">Text</div></div></div>');
@@ -55,15 +57,10 @@ describe('synchronous rule resource budgets', () => {
     expect(extract(compileRule('a b[id="outer"] c@text'), context)).toEqual(['Found']);
     expect(() => compileRule('a[id="outer\']@text')).toThrow();
   });
-  it('shares text and work budgets across fields instead of resetting per select', () => {
+  it('allows repeated field reads without exhausting a page-wide allowance', () => {
     const context = documentContext('<div id="content">' + 'x'.repeat(1_100_000) + '</div>');
     const rule = compileRule('#content@text');
-    expect(extract(rule, context)[0]).toHaveLength(1_100_000);
-    extract(rule, context); extract(rule, context);
-    expect(() => extract(rule, context)).toThrow('文本输出预算');
-    const expensive = documentContext('<div>'.repeat(100) + 'x' + '</div>'.repeat(100));
-    const selector = compileRule(Array(20).fill('div').join(' '), true);
-    expect(() => { for (let i = 0; i < 100; i++) select(selector, expensive); }).toThrow('同步工作预算');
+    for (let i = 0; i < 5; i++) expect(extract(rule, context)[0]).toHaveLength(1_100_000);
   });
   it('preserves text breaks after ignored last children without cloning DOM', () => {
     const context = documentContext('<main><p>A<script>bad</script></p><p>B</p><div>C<svg>bad</svg></div></main>');

@@ -10,11 +10,10 @@ export class ScriptSession {
   private timer?: NodeJS.Timeout;
   private reject?: (error: Error) => void;
   private calls = 0;
-  private callLimit: number = SCRIPT_LIMITS.calls;
   private started = Date.now();
   private budget = SCRIPT_LIMITS.cpuMs * 10;
   get shouldPause() { return this.budget < SCRIPT_LIMITS.cpuMs; }
-  async beginPage() { this.calls = 0; this.callLimit = 15000; await this.recycle(); }
+  async beginPage() { this.calls = 0; await this.recycle(); }
   private async recycle() {
     const worker = this.worker;
     if (worker) {
@@ -36,12 +35,12 @@ export class ScriptSession {
   async run(code: string, result: unknown, context: unknown, globals: ScriptGlobals): Promise<any> {
     this.signal.throwIfAborted();
     if (this.dead) throw this.dead;
-    if (++this.calls > this.callLimit || Date.now() - this.started > SCRIPT_LIMITS.sessionMs || this.budget <= 0) throw new Error('脚本操作总预算超限');
+    if (Date.now() - this.started > SCRIPT_LIMITS.sessionMs || this.budget <= 0) throw new Error('脚本操作总预算超限');
     validateScript(code);
     // QuickJS contexts are disposable, but the bounded WASM heap may fragment
     // after many contexts. Rotate the worker; retain only validated variables,
-    // and never reset cumulative CPU, time, call or network budgets here.
-    if (this.calls % 128 === 0) await this.recycle();
+    // and never reset cumulative CPU, time or network budgets here.
+    if (++this.calls % 128 === 0) await this.recycle();
     this.signal.throwIfAborted();
     if (this.dead) throw this.dead;
     if (!this.worker) {

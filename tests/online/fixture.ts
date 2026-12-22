@@ -16,6 +16,11 @@ export async function fixtureServer(handler?: RequestListener) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     const url = new URL(req.url!, 'http://fixture.local'), path = url.pathname;
     if (declarativePages[path]) { res.end(declarativePages[path]); return; }
+    if (path === '/wide-toc') {
+      const rows = Array.from({ length: 25000 }, (_, i) => `<li><a href="/chapter/${i}">原创第${i + 1}章 ${i === 24999 ? '归途' : '河岸'}</a></li>`).join('');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.end(gzipSync(`<ul class="ccss">${rows}</ul>`)); return;
+    }
     if (path === '/long-toc') {
       const page = Number(url.searchParams.get('p') ?? 1);
       res.end(`<div class="chapters"><a href="/chapter/long-${page}">原创分页第${page}章</a></div>${page < 15 ? `<a class="next" href="/long-toc?p=${page + 1}">Next</a>` : ''}`); return;
