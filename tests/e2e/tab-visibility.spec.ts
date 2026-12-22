@@ -34,11 +34,21 @@ test('stacked readers reclaim both footers without losing the reading position',
   await expect(readers).toHaveCount(2);
   const heights=()=>readers.evaluateAll(nodes=>nodes.map(el=>el.clientHeight));
   const before=await heights();
+  // A real scroll interrupts the previous split's pending anchor restoration.
+  // Check that Reader recorded it before testing the next layout change.
+  const saved=page.waitForResponse(response=>{
+    if(!response.url().endsWith('/api/tool'))return false;
+    const call=response.request().postDataJSON();
+    return call.name==='reader_progress'&&call.arguments.locator.paragraph>0;
+  },{timeout:15000});
+  await readers.first().dispatchEvent('pointerdown');
   await readers.first().evaluate(el=>{el.scrollTop=480;});
+  expect((await saved).ok()).toBe(true);
   await expect.poll(()=>readers.first().evaluate(el=>el.scrollTop)).toBe(480);
   await menu.last().click();await choose('隐藏底部栏');
   await expect(footers).toHaveCount(0);
   await expect.poll(heights).toEqual(before.map(h=>h+32));
+  await readers.first().evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await expect.poll(()=>readers.first().evaluate(el=>el.scrollTop)).toBe(480);
   await page.screenshot({path:'artifacts/hidden-footers-stacked.png',style:'.reader-tabs-toast { visibility: hidden; }'});
   await menu.first().click();await choose('隐藏标签栏');

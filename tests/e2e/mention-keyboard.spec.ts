@@ -2,8 +2,8 @@ import {test,expect,type APIRequestContext,type Page} from '@playwright/test';
 import {openSettings} from './navigation';
 
 async function rpc(request:APIRequestContext,name:string,args:Record<string,unknown>={}){const response=await request.post('/api/tool',{headers:{'X-Reader-Client':'preview'},data:{name,arguments:args}}),body=await response.json();expect(response.ok(),JSON.stringify(body)).toBe(true);expect(body.isError,JSON.stringify(body)).not.toBe(true);return body._meta.reader;}
-async function openNote(page:Page,request:APIRequestContext,mode='visual'){
-  await rpc(request,'reader_preferences',{patch:{noteMode:mode,noteToolbar:false}});const note=(await rpc(request,'reader_note_create',{title:'键盘验收 '+mode,body:'',folderId:null,tags:[],imageIds:[],sourceIds:[]})).value;
+async function openNote(page:Page,request:APIRequestContext,mode='visual',body=''){
+  await rpc(request,'reader_preferences',{patch:{noteMode:mode,noteToolbar:false}});const note=(await rpc(request,'reader_note_create',{title:'键盘验收 '+mode,body,folderId:null,tags:[],imageIds:[],sourceIds:[]})).value;
   await page.goto('/');await page.getByRole('tab',{name:'书库',exact:true}).click();await page.locator(`[data-note-id="${note.id}"] .library-open`).click();await expect(page.locator('[data-visible=true]').getByLabel('笔记正文')).toBeVisible();return note;
 }
 async function sourceFixture(page:Page,request:APIRequestContext){
@@ -19,7 +19,24 @@ for(const mode of ['visual','source'])test(`${mode}: Tab assigns a Bot or insert
   await editor.fill('日期：@');await page.getByRole('tab',{name:'日期',exact:true}).click();await editor.press('Tab');await expect(picker).toHaveCount(0);await expect(editor).toBeFocused();await expect.poll(async()=>(await rpc(request,'reader_note_get',{id:note.id})).body).toMatch(/日期：\d{4}-\d{2}-\d{2}/);
   await editor.fill('保留@');await expect(picker).toBeVisible();await editor.dispatchEvent('keydown',{key:'Escape',isComposing:true,bubbles:true,cancelable:true});await expect(picker).toBeVisible();await editor.press('Escape');await expect(picker).toHaveCount(0);await editor.pressSequentially('字');await expect(picker).toHaveCount(0);await expect.poll(async()=>(await rpc(request,'reader_note_get',{id:note.id})).body).toContain('保留@字');
   await editor.fill('');await editor.pressSequentially('@');await expect(picker).toBeVisible();await editor.press('ArrowUp');await expect(page.getByRole('tab',{name:'全部',exact:true})).toBeFocused();await page.keyboard.press('ArrowRight');await expect(page.getByRole('tab',{name:'Bots',exact:true})).toBeFocused();await page.keyboard.press('ArrowDown');await expect(editor).toBeFocused();await editor.press('Escape');expect(sends).toBe(0);
-  const middle='前文 @'+bot.name+' 后文',offset=middle.indexOf(mode)+2;await editor.fill(middle);await expect.poll(async()=>(await rpc(request,'reader_note_get',{id:note.id})).body).toContain(middle);await editor.press('ControlOrMeta+A');await editor.press('ArrowLeft');await expect(picker).toHaveCount(0);for(let step=0;step<offset;step++)await editor.press('ArrowRight');await expect(picker.getByRole('option',{name:new RegExp(bot.name)})).toHaveAttribute('aria-selected','true');await editor.press('Tab');await expect.poll(async()=>(await rpc(request,'reader_note_get',{id:note.id})).body.replace(/\s+/g,' ').trim()).toBe('前文 后文');
+  await expect(picker).toHaveCount(0);
+
+  // Start with a persisted paragraph instead of filling over the literal @
+  // from the Escape case while the rich editor is restoring its selection.
+  const middle='前文 @'+bot.name+' 后文',offset=middle.indexOf(mode)+2;
+  const saved=await openNote(page,request,mode,middle);
+  if(mode==='source')await expect(editor).toHaveValue(middle);
+  else await expect(editor).toHaveText(middle);
+  // Approach from the end so the picker cannot match just the first word of
+  // a multi-word Bot name while selectionchange is still being dispatched.
+  await editor.press('ControlOrMeta+A');
+  await expect(picker).toHaveCount(0);
+  await editor.press('ArrowRight');
+  for(let step=middle.length;step>offset;step--)await editor.press('ArrowLeft');
+  await expect.poll(()=>editor.evaluate(el=>el instanceof HTMLTextAreaElement?el.selectionStart:window.getSelection()?.focusOffset)).toBe(offset);
+  await expect(picker.getByRole('option',{name:new RegExp(bot.name)})).toHaveAttribute('aria-selected','true');
+  await editor.press('Tab');
+  await expect.poll(async()=>(await rpc(request,'reader_note_get',{id:saved.id})).body.replace(/\s+/g,' ').trim()).toBe('前文 后文');
 });
 
 for(const mode of ['visual','source'])test(`${mode}: source mentions survive Markdown round-trips and return to the original passage`,async({page,request})=>{
