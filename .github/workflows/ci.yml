@@ -177,6 +177,7 @@ jobs:
   marketplace-preview:
     if: github.event_name == 'push' && github.repository == 'Quiyyy/reader-plugin' && !startsWith(github.ref, 'refs/heads/feature/legado-')
     needs: [check, marketplace-native]
+    concurrency: reader-preview-${{ github.sha }}
     permissions:
       contents: write
     runs-on: ubuntu-24.04

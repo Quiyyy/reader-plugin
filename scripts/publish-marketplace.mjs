@@ -26,24 +26,33 @@ async function git(args, extra = {}, cwd = root) {
 }
 await git(['init', '--bare', repository]);
 const remote = 'https://github.com/Quiyyy/reader-plugin.git', commands = [], published = {};
+const prefix = values.stable ? 'reader-dist' : `reader-preview/${source}`;
+const scope = `refs/heads/${prefix}/`;
+// main and dev may publish the same SHA. Read all prior tips in one fetch so
+// successive fetches never rewrite the bare repository's shallow boundary.
+const tips = new Map();
+if (await git([`--git-dir=${repository}`, 'ls-remote', '--refs', remote, `${scope}*`])) {
+  await git([`--git-dir=${repository}`, 'fetch', '--no-tags', '--depth=1', remote, `${scope}*:${scope}*`]);
+  const refs = await git([`--git-dir=${repository}`, 'for-each-ref', '--format=%(refname) %(objectname) %(tree)', scope]);
+  for (const line of refs.split('\n')) {
+    const [ref, sha, tree] = line.split(' ');
+    tips.set(ref, { sha, tree });
+  }
+}
 async function publish(directory, branch) {
   if (!/^reader-(preview|dist)\/[a-zA-Z0-9/._-]+$/.test(branch)) throw new Error('Unexpected distribution branch');
   const ref = `refs/heads/${branch}`;
-  const existing = (await git([`--git-dir=${repository}`, 'ls-remote', remote, ref])).split(/\s/)[0] || null;
-  if (existing) await git([`--git-dir=${repository}`, 'fetch', '--depth=1', remote, ref]);
-  const local = { GIT_DIR: repository, GIT_WORK_TREE: directory, GIT_INDEX_FILE: join(work, `index-${commands.length}`) };
+  const existing = tips.get(ref);
+  const local = { GIT_DIR: repository, GIT_WORK_TREE: directory, GIT_INDEX_FILE: join(work, `index-${branch.replaceAll('/', '-')}`) };
   await git(['add', '--all'], local, directory);
   const tree = await git(['write-tree'], local);
-  let commit = existing;
-  if (!existing || tree !== await git([`--git-dir=${repository}`, 'rev-parse', `${existing}^{tree}`])) {
-    if (existing && !values.stable) throw new Error(`Immutable preview changed: ${branch}`);
-    commit = await git([`--git-dir=${repository}`, 'commit-tree', tree, ...(existing ? ['-p', existing] : []), '-m', `Reader ${values.stable ? 'distribution' : 'verification'} from ${source}`]);
-    commands.push(`${commit}:${ref}`);
-  }
+  if (existing?.tree === tree) return existing.sha;
+  if (existing && !values.stable) throw new Error(`Immutable preview changed: ${branch}`);
+  const commit = await git([`--git-dir=${repository}`, 'commit-tree', tree, ...(existing ? ['-p', existing.sha] : []), '-m', `Reader ${values.stable ? 'distribution' : 'verification'} from ${source}`]);
+  commands.push(`${commit}:${ref}`);
   return commit;
 }
 const pinned = JSON.parse(await fs.readFile(join(root, 'distribution/node-runtime.json'), 'utf8'));
-const prefix = values.stable ? 'reader-dist' : `reader-preview/${source}`;
 const catalogs = {};
 for (const kind of values.stable ? ['current'] : ['current', 'fixture']) {
   const plugins = [];
