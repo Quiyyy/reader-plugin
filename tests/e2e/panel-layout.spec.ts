@@ -71,7 +71,35 @@ test('the bottom composer toggle aligns with save status and preserves drafts th
 
 test('empty visual paragraphs retain their position while the host pane is resized',async({page,request})=>{
   test.setTimeout(60000);
-  await rpc(request,'reader_preferences',{patch:{noteMode:'visual'}});const app=await host(page);await app.getByRole('button',{name:'快速笔记',exact:true}).click();const editor=app.getByLabel('笔记正文');await editor.fill('开始');await editor.press('ControlOrMeta+A');await editor.press('ArrowRight');for(let i=0;i<45;i++)await page.keyboard.press('Enter');await page.keyboard.insertText('结尾');await expect(editor.locator('p')).toHaveCount(46);const scroll=app.locator('.study-editor-body');await scroll.dispatchEvent('pointerdown');await scroll.evaluate(el=>el.scrollTop=800);await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(800);await scroll.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const index=await editor.locator('p').evaluateAll(elements=>elements.findIndex(el=>el.getBoundingClientRect().bottom>el.closest('.study-editor-body')!.getBoundingClientRect().top+42));const marker=editor.locator('p').nth(index),position=()=>marker.evaluate(el=>el.getBoundingClientRect().top-el.closest('.study-editor-body')!.getBoundingClientRect().top),before=await position();
-  for(const width of [780,390,1000,1280]){await page.locator('#reader').evaluate((el,width)=>el.style.width=width+'px',width);await expect.poll(position).toBeCloseTo(before,0);}await expect(editor.locator('p')).toHaveCount(46);
+  await rpc(request,'reader_preferences',{patch:{noteMode:'visual'}});
+  const app=await host(page);
+  await app.getByRole('button',{name:'快速笔记',exact:true}).click();
+  const editor=app.getByLabel('笔记正文'),paragraphs=editor.locator('p');
+  // Seed consecutive empty blocks through one editor transaction. Markdown
+  // collapses blank lines and repeated Enter events can race the first render.
+  await editor.focus();
+  await editor.evaluate(el=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.setData('text/html','<p>开始</p>'+'<p></p>'.repeat(44)+'<p>结尾</p>');
+    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+  });
+  await expect(paragraphs).toHaveCount(46);
+  await expect(paragraphs.first()).toHaveText('开始');
+  await expect(paragraphs.last()).toHaveText('结尾');
+  const scroll=app.locator('.study-editor-body');
+  await scroll.dispatchEvent('pointerdown');
+  await scroll.evaluate(el=>el.scrollTop=800);
+  await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(800);
+  await scroll.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const index=await paragraphs.evaluateAll(elements=>elements.findIndex(el=>el.getBoundingClientRect().bottom>el.closest('.study-editor-body')!.getBoundingClientRect().top+42));
+  const marker=paragraphs.nth(index);
+  await expect(marker).toHaveText('');
+  const position=()=>marker.evaluate(el=>el.getBoundingClientRect().top-el.closest('.study-editor-body')!.getBoundingClientRect().top);
+  const before=await position();
+  for(const width of [780,390,1000,1280]){
+    await page.locator('#reader').evaluate((el,width)=>el.style.width=width+'px',width);
+    await expect.poll(()=>editor.evaluate(el=>el.ownerDocument.documentElement.clientWidth)).toBe(width);
+    await expect.poll(position).toBeCloseTo(before,0);
+  }
+  await expect(paragraphs).toHaveCount(46);
 });
