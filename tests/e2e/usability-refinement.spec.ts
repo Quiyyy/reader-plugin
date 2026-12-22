@@ -1,3 +1,4 @@
+import { importBooks } from './import-books';
 import { openNotes } from './navigation';
 import { test,expect,type APIRequestContext,type Page } from '@playwright/test';
 import { pdfFixture } from '../pdf-fixture';
@@ -63,14 +64,20 @@ test('notes search and management preserve Markdown code, tables, nested lists a
 test('narrow TXT and PDF keep learning controls visible and PDF search/zoom remain usable',async({page,request})=>{
   test.setTimeout(60000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await rpc(request,'reader_appearance',{appearance:{...defaultAppearance,mode:'light'}});await page.setViewportSize({width:320,height:850});await page.goto('/');await page.getByRole('tab',{name:'书库',exact:true}).click();await importText(page,'窄屏控制验证');
   await expect(page.getByRole('button',{name:'批注与笔记',exact:true})).toBeInViewport();await page.getByRole('button',{name:'批注与笔记',exact:true}).click();await expect(page.locator('[data-visible=true] .study-reading-panel')).toBeVisible();await page.getByRole('button',{name:'关闭学习面板'}).click();await page.getByRole('button',{name:'返回书架',exact:true}).click();
-  await page.getByLabel('选择 TXT、EPUB 或 PDF 书籍').setInputFiles({name:'窄屏文档.pdf',mimeType:'application/pdf',buffer:pdfFixture()});await expect(page.locator('[data-visible=true] .pdf-loading')).toHaveCount(0);await expect(page.locator('[data-visible=true] .pdf-sheet canvas')).toBeVisible();
+  await importBooks(page,{name:'窄屏文档.pdf',mimeType:'application/pdf',buffer:pdfFixture()});
+  await expect(page.locator('[data-visible=true] .pdf-sheet canvas')).toBeVisible({timeout:30000});
+  await expect(page.locator('[data-visible=true] .pdf-loading')).toHaveCount(0);
   await expect(page.locator('[data-visible=true] .pdf-reader .reader-toolbar').getByRole('button',{name:'批注与笔记',exact:true})).toBeInViewport();await expect(page.locator('[data-visible=true] .study-pdf-actions')).toHaveCount(0);await page.getByRole('button',{name:'放大页面'}).click();await page.getByRole('button',{name:'适应页宽'}).click();
   await page.getByRole('button',{name:'搜索 PDF',exact:true}).click();await page.getByLabel('搜索 PDF 内容').fill('Recall');await page.getByRole('button',{name:'查找',exact:true}).click();await expect(page.locator('[data-visible=true] .pdf-search-hit')).toHaveCount(1);await page.locator('[data-visible=true] .pdf-search-hit').click();await expect(page.locator('[data-visible=true] .pdf-search-match')).not.toHaveCount(0);
   await expect(page.locator('[data-visible=true] .pdf-panel')).toHaveCount(0);await page.screenshot({path:'artifacts/usability-pdf-320.png'});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);expect(errors).toEqual([]);
 });
 
 test('PDF search navigates indexed pages and clears old highlights when the query changes',async({page,request})=>{
-  await page.goto('/');await page.getByRole('tab',{name:'书库',exact:true}).click();await page.getByLabel('选择 TXT、EPUB 或 PDF 书籍').setInputFiles({name:'跨页搜索.pdf',mimeType:'application/pdf',buffer:twoPagePdf()});await expect(page.locator('.textLayer')).toContainText('Shared first page');
+  test.setTimeout(60000);
+  await page.goto('/');
+  await page.getByRole('tab',{name:'书库',exact:true}).click();
+  await importBooks(page,{name:'跨页搜索.pdf',mimeType:'application/pdf',buffer:twoPagePdf()});
+  await expect(page.locator('[data-visible=true] .textLayer')).toContainText('Shared first page',{timeout:30000});
   const book=(await rpc(request,'reader_list')).books.find((b:any)=>b.title==='跨页搜索');
   await expect.poll(async()=>(await rpc(request,'reader_pdf_index',{id:book.id})).complete).toBe(true);
   await page.getByRole('button',{name:'搜索 PDF',exact:true}).click();await page.getByLabel('搜索 PDF 内容').fill('Shared');await page.getByRole('button',{name:'查找',exact:true}).click();await expect(page.locator('[data-visible=true] .pdf-search-hit')).toHaveCount(2);

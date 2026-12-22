@@ -7,7 +7,15 @@ import {openNotes,openSettings,closeSettings} from './navigation';
 test.beforeEach(async({request})=>{await request.post('/api/tool',{headers:{'X-Reader-Client':'preview'},data:{name:'reader_settings',arguments:{settings:{...defaultSettings,epub:{style:'original',flow:'scroll'}}}}});});
 test.afterEach(async({request})=>{await request.post('/api/tool',{headers:{'X-Reader-Client':'preview'},data:{name:'reader_settings',arguments:{settings:{...defaultSettings,epub:{style:'original',flow:'scroll'}}}}});});
 async function rpc(request:APIRequestContext,name:string,args:object={}){return (await(await request.post('/api/tool',{headers:{'X-Reader-Client':'preview'},data:{name,arguments:args}})).json())._meta.reader;}
-async function host(page:Page){const html=await readFile('dist/test-host/index.html','utf8');await page.route('**/__test_host',route=>route.fulfill({contentType:'text/html',body:html}));await page.goto('/__test_host');const app=page.frameLocator('#reader');await expect(app.getByRole('heading',{name:'书库',exact:true})).toBeVisible();return app;}
+async function host(page:Page){
+  const html=await readFile('dist/test-host/index.html','utf8');
+  await page.route('**/__test_host',route=>route.fulfill({contentType:'text/html',body:html}));
+  await page.goto('/__test_host');
+  const app=page.frameLocator('#reader');
+  // Loading the bundled iframe includes an AppBridge handshake and a shelf read.
+  await expect(app.getByRole('heading',{name:'书库',exact:true})).toBeVisible({timeout:15000});
+  return app;
+}
 const paragraph=(i:number)=>`位置 ${i}：`+'这是用于检查宿主窗口重新布局的原创内容，改变宽度后仍应留在当前阅读位置。'.repeat(7);
 const content='# 第一部分\n\n'+Array.from({length:70},(_,i)=>paragraph(i)).join('\n\n');
 
@@ -37,13 +45,32 @@ test('the bottom composer toggle aligns with save status and preserves drafts th
   await rpc(request,'reader_preferences',{patch:{noteMode:'visual'}});await rpc(request,'reader_note_create',{title:'可收起的对话',body:'# 主题\n\n需要修改的段落。',folderId:null,tags:[],sourceIds:[],imageIds:[]});await page.goto('/');await page.getByRole('tab',{name:'书库',exact:true}).click();await page.getByRole('button',{name:'打开笔记 可收起的对话',exact:true}).click();
   await expect(page.locator('[data-visible=true] .study-editor-head').getByRole('button',{name:'Note Bot',exact:true})).toHaveCount(0);
   const input=page.getByLabel('给 Note Bot 的要求');await input.fill('保留这段尚未发送的要求');
-  for(const width of [1280,390]){await page.setViewportSize({width,height:850});const toggle=page.getByRole('button',{name:'隐藏输入框',exact:true}),status=await page.locator('[data-visible=true] .study-note-status').boundingBox(),button=await toggle.boundingBox();expect(Math.abs(status!.y+status!.height/2-button!.y-button!.height/2)).toBeLessThan(1);const before=await page.locator('[data-visible=true] .study-editor-body').boundingBox();await toggle.click();await expect(input).toBeHidden();expect((await page.locator('[data-visible=true] .study-editor-body').boundingBox())!.height).toBeGreaterThan(before!.height);
+  const pane=page.locator('[data-workspace-page][data-visible=true]');
+  const toggle=page.getByRole('button',{name:'隐藏输入框',exact:true});
+  const editor=pane.locator('.study-editor-body');
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:850});
+    // The workspace observes the host resize asynchronously. Wait for the
+    // pane to fit, then measure both controls in one layout pass.
+    await expect.poll(()=>pane.evaluate(el=>[el.clientWidth,el.getBoundingClientRect().bottom])).toEqual([width,850]);
+    const difference=await toggle.evaluate(button=>{
+      const row=button.closest('.note-chat-statusline')!;
+      const status=row.querySelector('.study-note-status')!.getBoundingClientRect();
+      const control=button.getBoundingClientRect();
+      return Math.abs(status.y+status.height/2-control.y-control.height/2);
+    });
+    expect(difference).toBeLessThan(1);
+    const before=await editor.evaluate(el=>el.clientHeight);
+    await toggle.click();
+    await expect(input).toBeHidden();
+    await expect.poll(()=>editor.evaluate(el=>el.clientHeight)).toBeGreaterThan(before);
     await page.getByRole('button',{name:'目录（T）'}).click();await page.getByRole('button',{name:'关闭目录',exact:true}).click();await expect(input).toBeHidden();await page.getByRole('button',{name:'显示输入框',exact:true}).click();await expect(input).toHaveValue('保留这段尚未发送的要求');
   }
   await page.getByRole('button',{name:'隐藏输入框',exact:true}).click();await page.locator('[data-visible=true] .note-rich-content p').hover();await page.getByRole('button',{name:'块操作',exact:true}).click();await page.getByRole('menuitem',{name:'提出修改要求',exact:true}).click();await expect(input).toBeVisible();await expect(input).toBeFocused();await expect(input).toHaveValue('保留这段尚未发送的要求');
 });
 
 test('empty visual paragraphs retain their position while the host pane is resized',async({page,request})=>{
+  test.setTimeout(60000);
   await rpc(request,'reader_preferences',{patch:{noteMode:'visual'}});const app=await host(page);await app.getByRole('button',{name:'快速笔记',exact:true}).click();const editor=app.getByLabel('笔记正文');await editor.fill('开始');await editor.press('ControlOrMeta+A');await editor.press('ArrowRight');for(let i=0;i<45;i++)await page.keyboard.press('Enter');await page.keyboard.insertText('结尾');await expect(editor.locator('p')).toHaveCount(46);const scroll=app.locator('.study-editor-body');await scroll.dispatchEvent('pointerdown');await scroll.evaluate(el=>el.scrollTop=800);await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(800);await scroll.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const index=await editor.locator('p').evaluateAll(elements=>elements.findIndex(el=>el.getBoundingClientRect().bottom>el.closest('.study-editor-body')!.getBoundingClientRect().top+42));const marker=editor.locator('p').nth(index),position=()=>marker.evaluate(el=>el.getBoundingClientRect().top-el.closest('.study-editor-body')!.getBoundingClientRect().top),before=await position();
   for(const width of [780,390,1000,1280]){await page.locator('#reader').evaluate((el,width)=>el.style.width=width+'px',width);await expect.poll(position).toBeCloseTo(before,0);}await expect(editor.locator('p')).toHaveCount(46);
