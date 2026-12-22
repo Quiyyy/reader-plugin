@@ -26959,7 +26959,7 @@ var require_webidl = __commonJS({
 var require_util2 = __commonJS({
   "node_modules/undici/lib/web/fetch/util.js"(exports2, module) {
     "use strict";
-    var { Transform } = __require("node:stream");
+    var { Transform: Transform2 } = __require("node:stream");
     var zlib = __require("node:zlib");
     var { redirectStatusSet, referrerPolicyTokens, badPortsSet } = require_constants3();
     var { getGlobalOrigin } = require_global();
@@ -27550,7 +27550,7 @@ var require_util2 = __commonJS({
       contentRange += isomorphicEncode(`${fullLength}`);
       return contentRange;
     }
-    var InflateStream = class extends Transform {
+    var InflateStream = class extends Transform2 {
       #zlibOptions;
       /** @param {zlib.ZlibOptions} [zlibOptions] */
       constructor(zlibOptions) {
@@ -27578,7 +27578,7 @@ var require_util2 = __commonJS({
         callback();
       }
     };
-    function createInflate(zlibOptions) {
+    function createInflate2(zlibOptions) {
       return new InflateStream(zlibOptions);
     }
     function extractMimeType(headers) {
@@ -27710,7 +27710,7 @@ var require_util2 = __commonJS({
       readAllBytes,
       simpleRangeHeaderValue,
       buildContentRange,
-      createInflate,
+      createInflate: createInflate2,
       extractMimeType,
       getDecodeSplit,
       environmentSettingsObject,
@@ -29795,7 +29795,7 @@ var require_client_h2 = __commonJS({
   "node_modules/undici/lib/dispatcher/client-h2.js"(exports2, module) {
     "use strict";
     var assert3 = __require("node:assert");
-    var { pipeline } = __require("node:stream");
+    var { pipeline: pipeline2 } = __require("node:stream");
     var util2 = require_util();
     var {
       RequestContentLengthMismatchError,
@@ -30467,7 +30467,7 @@ var require_client_h2 = __commonJS({
     }
     function writeStream(abort, socket, expectsPayload, h2stream, body, client, request, contentLength) {
       assert3(contentLength !== 0 || client[kRunning] === 0, "stream body cannot be pipelined");
-      const pipe3 = pipeline(
+      const pipe3 = pipeline2(
         body,
         h2stream,
         (err3) => {
@@ -34381,7 +34381,7 @@ var require_api_pipeline = __commonJS({
         util2.destroy(ret, err3);
       }
     };
-    function pipeline(opts, handler4) {
+    function pipeline2(opts, handler4) {
       try {
         const pipelineHandler = new PipelineHandler(opts, handler4);
         this.dispatch({ ...opts, body: pipelineHandler.req }, pipelineHandler);
@@ -34390,7 +34390,7 @@ var require_api_pipeline = __commonJS({
         return new PassThrough().destroy(err3);
       }
     }
-    module.exports = pipeline;
+    module.exports = pipeline2;
   }
 });
 
@@ -35521,13 +35521,13 @@ var require_mock_pool = __commonJS({
 var require_pending_interceptors_formatter = __commonJS({
   "node_modules/undici/lib/mock/pending-interceptors-formatter.js"(exports2, module) {
     "use strict";
-    var { Transform } = __require("node:stream");
+    var { Transform: Transform2 } = __require("node:stream");
     var { Console } = __require("node:console");
     var PERSISTENT = process.versions.icu ? "\u2705" : "Y ";
     var NOT_PERSISTENT = process.versions.icu ? "\u274C" : "N ";
     module.exports = class PendingInterceptorsFormatter {
       constructor({ disableColors } = {}) {
-        this.transform = new Transform({
+        this.transform = new Transform2({
           transform(chunk, _enc, cb) {
             cb(null, chunk);
           }
@@ -38953,7 +38953,7 @@ var require_cache_handler = __commonJS({
 var require_memory_cache_store = __commonJS({
   "node_modules/undici/lib/cache/memory-cache-store.js"(exports2, module) {
     "use strict";
-    var { Writable } = __require("node:stream");
+    var { Writable: Writable2 } = __require("node:stream");
     var { EventEmitter } = __require("node:events");
     var { assertCacheKey, assertCacheValue } = require_cache();
     var MemoryCacheStore = class extends EventEmitter {
@@ -39043,7 +39043,7 @@ var require_memory_cache_store = __commonJS({
         const topLevelKey = `${key2.origin}:${key2.path}`;
         const store = this;
         const entry = { ...key2, ...val, body: [], size: 0 };
-        return new Writable({
+        return new Writable2({
           write(chunk, encoding, callback) {
             if (typeof chunk === "string") {
               chunk = Buffer.from(chunk, encoding);
@@ -39666,8 +39666,8 @@ var require_cache2 = __commonJS({
 var require_decompress = __commonJS({
   "node_modules/undici/lib/interceptor/decompress.js"(exports2, module) {
     "use strict";
-    var { createInflate, createGunzip, createBrotliDecompress, createZstdDecompress } = __require("node:zlib");
-    var { pipeline, Transform: TransformStream2 } = __require("node:stream");
+    var { createInflate: createInflate2, createGunzip: createGunzip2, createBrotliDecompress: createBrotliDecompress2, createZstdDecompress } = __require("node:zlib");
+    var { pipeline: pipeline2, Transform: TransformStream2 } = __require("node:stream");
     var { InvalidArgumentError, ResponseExceededMaxSizeError } = require_errors();
     var DecoratorHandler = require_decorator_handler();
     var { runtimeFeatures } = require_runtime_features();
@@ -39727,12 +39727,12 @@ var require_decompress = __commonJS({
       }
     };
     var supportedEncodings = {
-      gzip: createGunzip,
-      "x-gzip": createGunzip,
-      br: createBrotliDecompress,
-      deflate: createInflate,
-      compress: createInflate,
-      "x-compress": createInflate,
+      gzip: createGunzip2,
+      "x-gzip": createGunzip2,
+      br: createBrotliDecompress2,
+      deflate: createInflate2,
+      compress: createInflate2,
+      "x-compress": createInflate2,
       ...runtimeFeatures.has("zstd") ? { zstd: createZstdDecompress } : {}
     };
     var defaultSkipStatusCodes = (
@@ -39984,7 +39984,7 @@ var require_decompress = __commonJS({
       #setupMultipleDecompressors() {
         const lastDecompressor = this.#decompressors[this.#decompressors.length - 1];
         this.#setupDecompressorEvents(lastDecompressor);
-        pipeline(this.#decompressors, (err3) => {
+        pipeline2(this.#decompressors, (err3) => {
           if (this.#terminated) {
             return;
           }
@@ -40618,7 +40618,7 @@ var require_deduplicate = __commonJS({
 var require_sqlite_cache_store = __commonJS({
   "node_modules/undici/lib/cache/sqlite-cache-store.js"(exports2, module) {
     "use strict";
-    var { Writable } = __require("node:stream");
+    var { Writable: Writable2 } = __require("node:stream");
     var { assertCacheKey, assertCacheValue } = require_cache();
     var DatabaseSync;
     var VERSION2 = 3;
@@ -40862,7 +40862,7 @@ var require_sqlite_cache_store = __commonJS({
         let size = 0;
         const body = [];
         const store = this;
-        return new Writable({
+        return new Writable2({
           decodeStrings: true,
           write(chunk, encoding, callback) {
             size += chunk.byteLength;
@@ -42798,7 +42798,7 @@ var require_fetch = __commonJS({
       clampAndCoarsenConnectionTimingInfo,
       simpleRangeHeaderValue,
       buildContentRange,
-      createInflate,
+      createInflate: createInflate2,
       extractMimeType,
       hasAuthenticationEntry,
       includesCredentials,
@@ -42814,7 +42814,7 @@ var require_fetch = __commonJS({
       subresourceSet
     } = require_constants3();
     var EE = __require("node:events");
-    var { Readable: Readable2, pipeline, finished, isErrored, isReadable } = __require("node:stream");
+    var { Readable: Readable2, pipeline: pipeline2, finished, isErrored, isReadable } = __require("node:stream");
     var { addAbortListener, bufferToLowerCasedHeaderName } = require_util();
     var { dataURLProcessor, serializeAMimeType, minimizeSupportedMimeType } = require_data_url();
     var { getGlobalDispatcher } = require_global2();
@@ -43779,7 +43779,7 @@ var require_fetch = __commonJS({
                       finishFlush: zlib.constants.Z_SYNC_FLUSH
                     }));
                   } else if (coding === "deflate") {
-                    decoders.push(createInflate({
+                    decoders.push(createInflate2({
                       flush: zlib.constants.Z_SYNC_FLUSH,
                       finishFlush: zlib.constants.Z_SYNC_FLUSH
                     }));
@@ -43805,7 +43805,7 @@ var require_fetch = __commonJS({
                 status: status2,
                 statusText,
                 headersList,
-                body: decoders.length ? pipeline(this.body, ...decoders, (err3) => {
+                body: decoders.length ? pipeline2(this.body, ...decoders, (err3) => {
                   if (err3) {
                     this.onError(err3);
                   }
@@ -45939,7 +45939,7 @@ var require_permessage_deflate = __commonJS({
 var require_receiver = __commonJS({
   "node_modules/undici/lib/web/websocket/receiver.js"(exports2, module) {
     "use strict";
-    var { Writable } = __require("node:stream");
+    var { Writable: Writable2 } = __require("node:stream");
     var assert3 = __require("node:assert");
     var { parserStates, opcodes, states, emptyBuffer, sentCloseFrameState } = require_constants5();
     var {
@@ -45955,7 +45955,7 @@ var require_receiver = __commonJS({
     var { WebsocketFrameSend } = require_frame();
     var { PerMessageDeflate } = require_permessage_deflate();
     var { MessageSizeExceededError } = require_errors();
-    var ByteParser = class extends Writable {
+    var ByteParser = class extends Writable2 {
       #buffers = [];
       #fragmentsBytes = 0;
       #byteOffset = 0;
@@ -47297,7 +47297,7 @@ var require_eventsource_stream = __commonJS({
   "node_modules/undici/lib/web/eventsource/eventsource-stream.js"(exports2, module) {
     "use strict";
     var buffer = __require("node:buffer");
-    var { Transform } = __require("node:stream");
+    var { Transform: Transform2 } = __require("node:stream");
     var { isASCIINumber, isValidLastEventId } = require_util6();
     var BOM = [239, 187, 191];
     var LF = 10;
@@ -47347,7 +47347,7 @@ var require_eventsource_stream = __commonJS({
       error112.aborted = false;
       return error112;
     }
-    var EventSourceStream = class extends Transform {
+    var EventSourceStream = class extends Transform2 {
       /**
        * @type {eventSourceSettings}
        */
@@ -47702,7 +47702,7 @@ ${value}`;
 var require_eventsource = __commonJS({
   "node_modules/undici/lib/web/eventsource/eventsource.js"(exports2, module) {
     "use strict";
-    var { pipeline } = __require("node:stream");
+    var { pipeline: pipeline2 } = __require("node:stream");
     var { fetching } = require_fetch();
     var { makeRequest } = require_request2();
     var { webidl } = require_webidl();
@@ -47862,7 +47862,7 @@ var require_eventsource = __commonJS({
               ));
             }
           });
-          pipeline(
+          pipeline2(
             response.body.stream,
             eventSourceStream,
             (error112) => {
@@ -51778,14 +51778,14 @@ var require_streams = __commonJS({
     "use strict";
     var Buffer2 = require_safer().Buffer;
     module.exports = function(streamModule) {
-      var Transform = streamModule.Transform;
+      var Transform2 = streamModule.Transform;
       function IconvLiteEncoderStream(conv, options) {
         this.conv = conv;
         options = options || {};
         options.decodeStrings = false;
-        Transform.call(this, options);
+        Transform2.call(this, options);
       }
-      IconvLiteEncoderStream.prototype = Object.create(Transform.prototype, {
+      IconvLiteEncoderStream.prototype = Object.create(Transform2.prototype, {
         constructor: { value: IconvLiteEncoderStream }
       });
       IconvLiteEncoderStream.prototype._transform = function(chunk, encoding, done) {
@@ -51824,9 +51824,9 @@ var require_streams = __commonJS({
         this.conv = conv;
         options = options || {};
         options.encoding = this.encoding = "utf8";
-        Transform.call(this, options);
+        Transform2.call(this, options);
       }
-      IconvLiteDecoderStream.prototype = Object.create(Transform.prototype, {
+      IconvLiteDecoderStream.prototype = Object.create(Transform2.prototype, {
         constructor: { value: IconvLiteDecoderStream }
       });
       IconvLiteDecoderStream.prototype._transform = function(chunk, encoding, done) {
@@ -60917,16 +60917,29 @@ var StdioServerTransport = class {
   }
 };
 
+// node_modules/zod/index.js
+init_external();
+init_external();
+
+// src/shared/reader-settings.ts
+var readerSettingsSchema = external_exports.object({
+  theme: external_exports.enum(["system", "light", "sepia", "dark"]),
+  fontSize: external_exports.number().min(14).max(36),
+  lineHeight: external_exports.number().min(1.3).max(2.6),
+  lineWidth: external_exports.number().min(420).max(960),
+  fontFamily: external_exports.enum(["serif", "sans"]),
+  epub: external_exports.object({ style: external_exports.enum(["original", "comfort"]), flow: external_exports.enum(["scroll", "pages"]) }).strict().optional()
+}).strict();
+function epubAppearance(settings) {
+  return { style: settings.epub?.style ?? "original", flow: settings.epub?.flow ?? "scroll", fontSize: settings.fontSize };
+}
+
 // src/server/store.ts
 import { createHash as createHash3, randomUUID as randomUUID2 } from "node:crypto";
 import { constants } from "node:fs";
 import * as fs from "node:fs/promises";
 import { isAbsolute, join, resolve, relative } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-
-// node_modules/zod/index.js
-init_external();
-init_external();
 
 // src/shared/types.ts
 var defaultSettings = { theme: "system", fontSize: 20, lineHeight: 1.9, lineWidth: 680, fontFamily: "serif" };
@@ -76694,7 +76707,7 @@ var syncEpubMarkSchema = external_exports.object({ id: external_exports.string()
 var bookManifestSchema = external_exports.object({ id: bookIdSchema, title: external_exports.string().max(500), author: external_exports.string().max(500), format: external_exports.enum(["txt", "epub", "pdf", "online"]), filename: external_exports.string().max(255).refine((value) => !/[\\/\u0000]/.test(value), "\u6587\u4EF6\u540D\u65E0\u6548"), encoding: external_exports.string().max(80).optional(), bytes: external_exports.number().int().min(0).max(64 * 1024 * 1024), chapterCount: external_exports.number().int().nonnegative().max(1e5), wordCount: external_exports.number().int().nonnegative(), trashedAt: external_exports.string().datetime().optional() }).strict();
 var positionSchema = external_exports.object({ bookId: bookIdSchema, deviceId: external_exports.string().uuid(), deviceName: external_exports.string().min(1).max(80), format: external_exports.enum(["txt", "epub", "pdf", "online"]), title: external_exports.string().max(500), updatedAt: external_exports.string().datetime(), locator: locator.optional(), epub: epubLocationSchema.optional(), appearance: epubAppearanceSchema.optional(), pdf: external_exports.object({ page: external_exports.number().int().min(1).max(1e4), scroll: external_exports.number().min(0).max(1), scale: external_exports.number().min(0.3).max(3), rotation: external_exports.number().int().multipleOf(90).min(0).max(270) }).strict().optional() }).strict();
 var workspacePreferencesSchema = external_exports.object({ appearance: appearanceSchema, preferences: preferencesSchema.optional(), layout: external_exports.enum(["cards", "list"]) }).strict();
-var readerPreferencesSchema = external_exports.object({ theme: external_exports.enum(["system", "light", "sepia", "dark"]), fontSize: external_exports.number().min(14).max(36), lineHeight: external_exports.number().min(1.3).max(2.6), lineWidth: external_exports.number().min(420).max(960), fontFamily: external_exports.enum(["serif", "sans"]) }).strict();
+var readerPreferencesSchema = readerSettingsSchema;
 var syncWorkspaceKinds = { note: { collection: "notes", schema: noteSchema }, folder: { collection: "folders", schema: folderSchema }, annotation: { collection: "annotations", schema: annotationSchema }, source: { collection: "sources", schema: sourceSchema }, bookmeta: { collection: "books", schema: bookMetadataSchema } };
 var normalValue = (value) => JSON.parse(JSON.stringify(value));
 var revisionless = (value) => value && typeof value === "object" && "revision" in value ? normalValue({ ...value, revision: 1 }) : normalValue(value);
@@ -76775,7 +76788,7 @@ function assertUnchanged(current2, expected) {
 
 // src/server/store.ts
 var locatorSchema = external_exports.object({ chapter: external_exports.number().int().nonnegative(), paragraph: external_exports.number().int().nonnegative() });
-var settingsSchema = external_exports.object({ theme: external_exports.enum(["system", "light", "sepia", "dark"]), fontSize: external_exports.number().min(14).max(36), lineHeight: external_exports.number().min(1.3).max(2.6), lineWidth: external_exports.number().min(420).max(960), fontFamily: external_exports.enum(["serif", "sans"]) });
+var settingsSchema = readerSettingsSchema;
 var summarySchema = external_exports.object({ id: external_exports.string().regex(/^[a-f0-9]{64}$/), title: external_exports.string(), author: external_exports.string(), format: external_exports.enum(["txt", "epub"]), addedAt: external_exports.string(), lastReadAt: external_exports.string().optional(), progress: external_exports.number().min(0).max(1), locator: locatorSchema, chapterCount: external_exports.number().int().positive(), wordCount: external_exports.number().int().nonnegative() });
 var bookmarkSchema = external_exports.object({ id: external_exports.string(), locator: locatorSchema, label: external_exports.string(), createdAt: external_exports.string() });
 var chapterSchema = external_exports.object({ sourcePath: external_exports.string().optional(), id: external_exports.string(), title: external_exports.string(), paragraphs: external_exports.array(external_exports.string()).min(1), paragraphStarts: external_exports.array(external_exports.number().int().nonnegative()).min(1).optional() }).refine((chapter) => !chapter.paragraphStarts || chapter.paragraphStarts.every((start, index, starts) => start < chapter.paragraphs.length && (index === 0 ? start === 0 : start > starts[index - 1])), "Invalid reading paragraph boundaries");
@@ -77245,9 +77258,18 @@ var ReaderStore = class {
     const checked = settingsSchema.parse(settings);
     return this.locked("settings", async () => {
       if (expected) assertUnchanged(await this.settings(), expected);
-      await atomicWrite(join(this.dataDir, "settings.json"), JSON.stringify(checked));
+      const value = expected ? checked : { ...await this.settings(), ...checked };
+      await atomicWrite(join(this.dataDir, "settings.json"), JSON.stringify(value));
       await syncDirectory(this.dataDir);
-      return checked;
+      return value;
+    });
+  }
+  async saveEpubSettings(appearance) {
+    return this.locked("settings", async () => {
+      const current2 = await this.settings(), value = settingsSchema.parse({ ...current2, fontSize: appearance.fontSize, epub: { style: appearance.style, flow: appearance.flow } });
+      await atomicWrite(join(this.dataDir, "settings.json"), JSON.stringify(value));
+      await syncDirectory(this.dataDir);
+      return value;
     });
   }
   async settings() {
@@ -77383,7 +77405,7 @@ var CodexClient = class {
         }
         if (data3.method) for (const listener of this.listeners) listener(data3.method, data3.params ?? {});
       });
-      await this.send("initialize", { clientInfo: { name: "reader_study", title: "Reader", version: "0.3.7" }, capabilities: { experimentalApi: true } });
+      await this.send("initialize", { clientInfo: { name: "reader_study", title: "Reader", version: "0.3.14" }, capabilities: { experimentalApi: true } });
       this.notify("initialized", {});
     })();
     try {
@@ -77476,6 +77498,12 @@ function textMatches(text2, query2, limit = 100) {
 function searchSnippet(text2, query2) {
   const match = textMatches(text2, query2, 1)[0], start = Math.max(0, (match?.start ?? 0) - 40), end = Math.min(text2.length, (match?.end ?? 0) + 160);
   return (start ? "\u2026" : "") + text2.slice(start, end) + (end < text2.length ? "\u2026" : "");
+}
+
+// src/shared/note-reference.ts
+var sourceMentionId = (href) => /^reader:\/\/source\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.exec(href)?.[1];
+function noteSummaryPreview(text2, limit = 180) {
+  return text2.slice(0, limit + 240).replace(/\[((?:\\.|[^\]\\])*)\]\((reader:\/\/source\/[a-f0-9-]{36})\)/gi, (original, label, href) => sourceMentionId(href) ? label.replace(/\\([\\\[\]])/g, "$1") : original).slice(0, limit);
 }
 
 // src/server/workspace-store.ts
@@ -77715,7 +77743,7 @@ var WorkspaceStore = class {
   }
   async snapshot() {
     const [{ preferences, layout, revision: revision3, folders, notes, annotations, sources, books, appearance, aiBooks }, access7] = await Promise.all([this.read(), this.readAccess()]);
-    return { preferences, layout, revision: revision3, accessRevision: access7.revision, visits: access7.visits, folders, notes: notes.map(({ body, ...note }) => ({ ...note, preview: body.slice(0, 180) })), annotations, sources, books, appearance, aiBooks };
+    return { preferences, layout, revision: revision3, accessRevision: access7.revision, visits: access7.visits, folders, notes: notes.map(({ body, ...note }) => ({ ...note, preview: noteSummaryPreview(body) })), annotations, sources, books, appearance, aiBooks };
   }
   async note(id2) {
     entityIdSchema.parse(id2);
@@ -80607,11 +80635,13 @@ import { randomUUID as randomUUID10 } from "node:crypto";
 
 // src/server/online/service.ts
 import * as fs12 from "node:fs/promises";
+import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import { join as join14 } from "node:path";
 import { randomUUID as randomUUID8 } from "node:crypto";
 
 // src/shared/online.ts
 var ONLINE_SEARCH_PAGE_LIMIT = 1e4;
+var ONLINE_PAGE_BYTES = 8 * 1024 * 1024;
 var IncompleteLoadError = class extends Error {
   constructor(message, incomplete) {
     super(message);
@@ -86921,7 +86951,7 @@ var RE2JS = class RE2JS2 {
 
 // src/server/online/replacement.ts
 var expressions = /* @__PURE__ */ new Map();
-var REPLACEMENT_LIMITS = Object.freeze({ pattern: 512, replacement: 512, input: 131072, output: 262144, matches: 512, expressions: 64, program: 1024 });
+var REPLACEMENT_LIMITS = Object.freeze({ pattern: 512, replacement: 512, expressions: 64, program: 1024 });
 function boundedPattern(pattern) {
   for (const match of pattern.matchAll(/(?<!\\)\{([^}]*)\}/g)) {
     if (!/^\d{1,2}(?:,\d{1,2})?$/.test(match[1])) throw Error("\u8BA1\u6570\u91CD\u590D\u4EC5\u652F\u6301 0\u201399 \u7684\u6709\u9650\u533A\u95F4");
@@ -86965,28 +86995,18 @@ function compileReplacement(value) {
   if (expression instanceof Error) throw expression;
   return { expression, replacement };
 }
-function replaceText(value, rule, budget) {
-  if (value.length > REPLACEMENT_LIMITS.input) throw new Error("\u66FF\u6362\u8F93\u5165\u8D85\u8FC7 128 Ki \u5B57\u7B26");
+function replaceText(value, rule) {
   const { expression, replacement } = rule, matcher = expression.matcher(value);
-  const chunks = [];
-  let length = 0, offset2 = 0, count = 0;
-  const append4 = (part) => {
-    length += part.length;
-    if (length > REPLACEMENT_LIMITS.output) throw new Error("\u66FF\u6362\u8F93\u51FA\u8D85\u8FC7 256 Ki \u5B57\u7B26");
-    budget.output(part.length);
-    chunks.push(part);
-  };
+  const groups = /\$\d/.test(replacement);
+  let output2 = "", offset2 = 0;
   try {
-    for (; ; ) {
-      budget.spend((value.length + 1) * expression.programSize());
-      if (!matcher.find()) break;
-      if (++count > REPLACEMENT_LIMITS.matches) throw new Error("\u66FF\u6362\u5339\u914D\u6B21\u6570\u8D85\u8FC7 512");
-      append4(value.slice(offset2, matcher.start()));
-      append4(replacement.replace(/\$(\d)/g, (_m, index) => matcher.group(Number(index)) ?? ""));
+    while (matcher.find()) {
+      output2 += value.slice(offset2, matcher.start());
+      output2 += groups ? replacement.replace(/\$(\d)/g, (_m, index) => matcher.group(Number(index)) ?? "") : replacement;
       offset2 = matcher.end();
+      if (output2.length - offset2 > ONLINE_PAGE_BYTES) throw new Error("\u4E66\u6E90\u66FF\u6362\u751F\u6210\u7684\u989D\u5916\u6587\u672C\u8FC7\u5927");
     }
-    append4(value.slice(offset2));
-    return chunks.join("");
+    return output2 + value.slice(offset2);
   } finally {
     expression.reset();
   }
@@ -87007,33 +87027,8 @@ var invalid = (message) => {
   throw new RuleError("invalid", message);
 };
 var forbiddenKeys = /* @__PURE__ */ new Set(["__proto__", "prototype", "constructor"]);
-var RULE_LIMITS = Object.freeze({ bytes: 2 * 1024 * 1024, nodes: 2e4, depth: 128, attributes: 128, name: 128, attributeValue: 8192, imageDataAttribute: 65536, results: 1e4, work: 2e6, text: 4 * 1024 * 1024 });
-var Budget = class {
-  work = 0;
-  text = 0;
-  spend(amount = 1) {
-    this.work += amount;
-    if (this.work > RULE_LIMITS.work) throw new Error("\u89C4\u5219\u540C\u6B65\u5DE5\u4F5C\u9884\u7B97\u8D85\u9650");
-  }
-  output(length) {
-    this.text += length;
-    if (this.text > RULE_LIMITS.text) throw new Error("\u89C4\u5219\u6587\u672C\u8F93\u51FA\u9884\u7B97\u8D85\u9650");
-  }
-};
-var budgets = /* @__PURE__ */ new WeakMap();
-var attributeWork = /* @__PURE__ */ new WeakMap();
+var maxDepth = 128;
 var isDomNode = (value) => value instanceof Node3;
-function budgetFor(context) {
-  if (context && typeof context === "object" && budgets.has(context)) return budgets.get(context);
-  const owner = isDomNode(context) ? context.ownerDocument ?? context : context;
-  if (!owner || typeof owner !== "object") return new Budget();
-  let budget = budgets.get(owner);
-  if (!budget) {
-    budget = new Budget();
-    budgets.set(owner, budget);
-  }
-  return budget;
-}
 var outputs = /* @__PURE__ */ new Set(["text", "ownText", "textNodes", "html", "href", "src", "content", "title", "value", "alt", "onclick", "data-bid", "data-src"]);
 function cssStep(selector2, index, exclude = false) {
   const compounds = [], relations = [];
@@ -87154,10 +87149,8 @@ function compileRule(input2, list2 = false) {
   return { kind: "css", steps, output: output2, replacement };
 }
 function documentContext(body) {
-  if (Buffer.byteLength(body) > RULE_LIMITS.bytes) throw new Error("\u89C4\u5219\u8F93\u5165\u8D85\u8FC7 2 MiB");
-  const budget = new Budget();
   if (/^\s*[\[{]/.test(body)) {
-    let depth2 = 0, tokens2 = 0, quoted = false, escaped = false;
+    let depth = 0, quoted = false, escaped = false;
     for (const char of body) {
       if (quoted) {
         if (escaped) escaped = false;
@@ -87167,92 +87160,52 @@ function documentContext(body) {
       }
       if (char === '"') quoted = true;
       else if (char === "{" || char === "[") {
-        if (++depth2 > RULE_LIMITS.depth || ++tokens2 > RULE_LIMITS.nodes) throw new Error("JSON \u7ED3\u6784\u9884\u7B97\u8D85\u9650");
-      } else if (char === "}" || char === "]") depth2--;
-      else if (char === "," || char === ":") {
-        if (++tokens2 > RULE_LIMITS.nodes) throw new Error("JSON \u7ED3\u6784\u9884\u7B97\u8D85\u9650");
-      }
+        if (++depth > maxDepth) throw new Error("JSON \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
+      } else if (char === "}" || char === "]") depth--;
     }
-    let root2;
     try {
-      root2 = JSON.parse(body);
+      return JSON.parse(body);
     } catch {
       throw new Error("\u54CD\u5E94\u4E0D\u662F\u6709\u6548 JSON");
     }
-    const stack = [root2];
-    while (stack.length) {
-      const value = stack.pop();
-      if (!value || typeof value !== "object") continue;
-      budgets.set(value, budget);
-      for (const key2 of Object.keys(value)) if (value[key2] && typeof value[key2] === "object") stack.push(value[key2]);
-    }
-    return root2;
   }
-  let tokens = 0;
-  for (const char of body) if ((char === "<" || char === "&") && ++tokens > RULE_LIMITS.nodes * 2) throw new Error("HTML \u6807\u8BB0/\u5B9E\u4F53\u9884\u7B97\u8D85\u9650");
-  let depth = 0, nodes = 0, attributes = 0, tag2 = "";
-  const node2 = () => {
-    if (++nodes > RULE_LIMITS.nodes) throw new Error("DOM \u8282\u70B9\u9884\u7B97\u8D85\u9650");
-  };
+  const tags3 = [];
+  let hasTables = false, implied = 0;
   new Parser({
     onopentagname(name) {
-      node2();
-      attributes = 0;
-      tag2 = name.toLowerCase();
-      if (name.length > RULE_LIMITS.name) throw new Error("DOM \u540D\u79F0\u9884\u7B97\u8D85\u9650");
-      if (++depth > RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
-    },
-    onattribute(name, value) {
-      node2();
-      if (++attributes > RULE_LIMITS.attributes) throw new Error("\u5355\u4E2A\u5143\u7D20\u5C5E\u6027\u8D85\u8FC7 128 \u9879");
-      const bitmap = value.length <= RULE_LIMITS.imageDataAttribute && tag2 === "img" && name.toLowerCase() === "src" && /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(value);
-      if (name.length > RULE_LIMITS.name || value.length > (bitmap ? RULE_LIMITS.imageDataAttribute : RULE_LIMITS.attributeValue)) throw new Error("DOM \u5C5E\u6027\u957F\u5EA6\u9884\u7B97\u8D85\u9650");
+      if (name === "table") hasTables = true;
+      if (name === "tr" && tags3.at(-1) === "table") implied++;
+      if (tags3.push(name) + implied > maxDepth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
     },
     onclosetag() {
-      depth--;
-    },
-    ontext: node2,
-    oncomment: node2,
-    onprocessinginstruction: node2
-  }, { lowerCaseAttributeNames: false, decodeEntities: true, xmlMode: false }).end(body);
+      if (tags3.pop() === "tr" && tags3.at(-1) === "table") implied--;
+    }
+  }, { lowerCaseAttributeNames: false, decodeEntities: false, xmlMode: false }).end(body);
   const document2 = new DOMParser().parseFromString(body, "text/html");
+  if (!hasTables) return document2;
   for (const table of document2.querySelectorAll("table")) {
     let group;
-    for (const child of [...table.childNodes]) {
-      budget.spend();
+    for (let child = table.firstChild; child; ) {
+      const next = child.nextSibling;
       if (child.nodeType === 1 && child.localName === "tr") {
         if (!group) {
-          node2();
           group = document2.createElement("tbody", {});
           table.insertBefore(group, child);
         }
         group.appendChild(child);
       } else if (child.nodeType === 1) group = void 0;
       else if (group) group.appendChild(child);
+      child = next;
     }
   }
-  const pending = [{ node: document2, depth: 0 }];
-  while (pending.length) {
-    const item = pending.pop();
-    budget.spend();
-    if (item.depth > RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
-    if (item.node.nodeType === 1) {
-      const count = item.node.attributes.length;
-      budget.spend(count);
-      attributeWork.set(item.node, count + 1);
-    }
-    for (const child of item.node.childNodes) pending.push({ node: child, depth: item.depth + (child.nodeType === 1 ? 1 : 0) });
-  }
-  budgets.set(document2, budget);
   return document2;
 }
 var ignored = /* @__PURE__ */ new Set(["script", "style", "iframe", "object", "embed", "svg", "form", "noscript"]);
 var blocks = /* @__PURE__ */ new Set(["p", "div", "li", "h1", "h2", "h3", "section", "article"]);
-function* walk(root2, budget, skip = () => false) {
+function* walk(root2, skip = () => false) {
   let node2 = root2.nodeType === 9 ? root2.documentElement ?? root2.firstChild : root2.firstChild, depth = 1;
   while (node2) {
-    budget.spend();
-    if (depth > RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
+    if (depth > maxDepth && node2.nodeType === 1) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
     let prune = skip(node2);
     if (!prune) yield { node: node2, exit: false };
     if (!prune && node2.firstChild) {
@@ -87261,7 +87214,6 @@ function* walk(root2, budget, skip = () => false) {
       continue;
     }
     while (node2 && node2 !== root2) {
-      budget.spend();
       if (!prune) yield { node: node2, exit: true };
       if (node2.nextSibling) {
         node2 = node2.nextSibling;
@@ -87274,33 +87226,35 @@ function* walk(root2, budget, skip = () => false) {
     if (node2 === root2) break;
   }
 }
-function matchesCompound(node2, compound, budget) {
-  budget.spend();
+function matchesCompound(node2, compound) {
   if (node2.nodeType !== 1 || compound.tag && compound.tag !== "*" && node2.localName.toLowerCase() !== compound.tag) return false;
   for (const attribute2 of compound.attributes) {
-    budget.spend(attributeWork.get(node2) ?? RULE_LIMITS.attributes);
     const value = node2.getAttribute(attribute2.name);
     let matched = value !== null;
     if (matched && attribute2.value !== void 0) {
-      budget.spend(value.length);
-      matched = attribute2.word ? value.split(/\s+/).includes(attribute2.value) : attribute2.suffix ? value.endsWith(attribute2.value) : value === attribute2.value;
+      matched = attribute2.word ? value === attribute2.value || node2.classList.contains(attribute2.value) : attribute2.suffix ? value.endsWith(attribute2.value) : value === attribute2.value;
     }
     if (attribute2.negate ? matched : !matched) return false;
   }
   if (compound.text) {
-    const value = plain(node2, budget, true).replace(/\s+/g, " ");
-    budget.spend(value.length + compound.text.value.length);
+    const value = plain(node2, true).replace(/\s+/g, " ");
     if (compound.text.exact ? value !== compound.text.value : !value.includes(compound.text.value)) return false;
   }
   return true;
 }
-function matches2(node2, step, budget) {
-  if (step.compounds.length === 1) return matchesCompound(node2, step.compounds[0], budget);
-  if (!matchesCompound(node2, step.compounds[step.compounds.length - 1], budget)) return false;
+function matches2(node2, step) {
+  if (step.compounds.length === 1) return matchesCompound(node2, step.compounds[0]);
+  if (!matchesCompound(node2, step.compounds[step.compounds.length - 1])) return false;
+  if (step.compounds.length === 2) {
+    for (let parent = node2.parentNode; parent?.nodeType === 1; parent = parent.parentNode) {
+      if (matchesCompound(parent, step.compounds[0])) return true;
+      if (step.relations[0] === ">") break;
+    }
+    return false;
+  }
   const ancestry = [];
   for (let current3 = node2; current3?.nodeType === 1; current3 = current3.parentNode) {
-    budget.spend();
-    if (ancestry.length >= RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
+    if (ancestry.length >= maxDepth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
     ancestry.push(current3);
   }
   let previous = new Array(step.compounds.length).fill(false);
@@ -87308,18 +87262,16 @@ function matches2(node2, step, budget) {
   const ancestor = new Array(step.compounds.length).fill(false);
   for (let j2 = ancestry.length - 1; j2 >= 0; j2--) {
     for (let i3 = 0; i3 < current2.length; i3++) {
-      budget.spend();
-      current2[i3] = (i3 === 0 || (step.relations[i3 - 1] === ">" ? previous[i3 - 1] : ancestor[i3 - 1])) && matchesCompound(ancestry[j2], step.compounds[i3], budget);
+      current2[i3] = (i3 === 0 || (step.relations[i3 - 1] === ">" ? previous[i3 - 1] : ancestor[i3 - 1])) && matchesCompound(ancestry[j2], step.compounds[i3]);
     }
     for (let i3 = 0; i3 < current2.length; i3++) ancestor[i3] ||= current2[i3];
     [previous, current2] = [current2, previous];
   }
   return previous[previous.length - 1];
 }
-function plain(node2, budget, own2 = false, textNodes = false) {
+function plain(node2, own2 = false, textNodes = false) {
   const chunks = [];
   const append4 = (text2) => {
-    budget.output(text2.length);
     chunks.push(text2);
   };
   if (!node2?.nodeType) {
@@ -87327,14 +87279,13 @@ function plain(node2, budget, own2 = false, textNodes = false) {
   } else if (!ignored.has(node2.localName?.toLowerCase())) {
     if (own2) {
       for (let child = node2.firstChild; child; child = child.nextSibling) {
-        budget.spend();
         if (child.nodeType === 3) {
           append4(child.nodeValue ?? "");
           if (textNodes) append4("\n");
         }
       }
     } else {
-      for (const item of walk(node2, budget, (child) => ignored.has(child.localName?.toLowerCase()))) {
+      for (const item of walk(node2, skipIgnored)) {
         if (!item.exit && (item.node.nodeType === 3 || item.node.nodeType === 4)) append4(item.node.nodeValue ?? "");
         else if (!item.exit && item.node.localName === "br" || item.exit && blocks.has(item.node.localName)) append4("\n");
       }
@@ -87342,142 +87293,126 @@ function plain(node2, budget, own2 = false, textNodes = false) {
   }
   return chunks.join("").replace(/\r/g, "").trim();
 }
+function covered(root2, roots) {
+  for (let parent = root2.parentNode; parent; parent = parent.parentNode) if (roots.has(parent)) return true;
+  return false;
+}
+var skipIgnored = (node2) => ignored.has(node2.localName?.toLowerCase());
+function xpathSelect(steps, context) {
+  if (!isDomNode(context) || ![1, 9, 11].includes(context.nodeType)) throw new Error("XPath \u89C4\u5219\u9700\u8981 HTML \u54CD\u5E94");
+  let nodes = [context];
+  for (const step of steps) {
+    const matched = [];
+    const last = /* @__PURE__ */ new Map();
+    const add2 = (node2) => {
+      if (skipIgnored(node2) || !matchesCompound(node2, step.match)) return;
+      if (step.last) last.set(node2.parentNode, node2);
+      matched.push(node2);
+    };
+    const scanned = /* @__PURE__ */ new Set();
+    for (const root2 of nodes) {
+      if (step.axis === "descendant") {
+        if (covered(root2, scanned)) continue;
+        scanned.add(root2);
+        for (const item of walk(root2, skipIgnored)) if (!item.exit) add2(item.node);
+      } else {
+        if (step.axis === "following-sibling") {
+          if (scanned.has(root2.parentNode)) continue;
+          scanned.add(root2.parentNode);
+        }
+        for (let node2 = step.axis === "child" ? root2.firstChild : root2.nextSibling; node2; node2 = node2.nextSibling) add2(node2);
+      }
+    }
+    if (nodes.length > 1 && step.axis !== "descendant" && matched.length > 1) {
+      const wanted = new Set(matched);
+      matched.length = 0;
+      for (const item of walk(context, skipIgnored)) if (!item.exit && wanted.has(item.node)) matched.push(item.node);
+    }
+    nodes = step.last ? matched.filter((node2) => last.get(node2.parentNode) === node2) : matched;
+  }
+  return nodes;
+}
 function select(rule, context, options = {}) {
   if (rule.kind === "combined") {
-    const values = [];
+    const values = /* @__PURE__ */ new Set();
     for (const item of rule.rules) {
       const selected = select(item, context, options);
-      values.push(...selected);
-      if (values.length > RULE_LIMITS.results) throw Error("\u7EC4\u5408\u7ED3\u679C\u8D85\u9650");
+      for (const node2 of selected) values.add(node2);
       if (rule.mode === "or" && selected.length) break;
     }
-    return [...new Set(values)];
+    return [...values];
   }
-  const budget = budgetFor(context);
   let nodes = [context];
   if (rule.kind === "json") {
     if (options.strictJson && isDomNode(context)) throw new Error("JSONPath \u5217\u8868\u89C4\u5219\u9700\u8981 JSON \u54CD\u5E94");
     for (const key2 of rule.path) {
       const next = [];
-      const add2 = (value) => {
-        budget.spend();
-        if (next.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-        next.push(value);
-      };
       for (const node2 of nodes) {
-        budget.spend();
         if (key2 === "*") {
-          if (Array.isArray(node2)) for (const value of node2) add2(value);
+          if (Array.isArray(node2)) for (const value of node2) next.push(value);
           else if (options.strictJson) throw new Error("JSONPath \u5217\u8868\u901A\u914D\u7B26\u9700\u8981\u6570\u7EC4");
-        } else if (node2 !== null && typeof node2 === "object" && Object.hasOwn(node2, key2)) add2(node2[key2]);
+        } else if (node2 !== null && typeof node2 === "object" && Object.hasOwn(node2, key2)) next.push(node2[key2]);
         else if (options.strictJson && !(typeof key2 === "number" && Array.isArray(node2))) throw new Error(`JSONPath \u5217\u8868\u8DEF\u5F84\u7F3A\u5C11\u5B57\u6BB5\u6216\u7D22\u5F15\uFF1A${key2}`);
       }
       nodes = next;
     }
     return nodes;
   }
-  if (rule.kind === "xpath") {
-    const order = /* @__PURE__ */ new Map();
-    if (isDomNode(context)) {
-      for (const item of walk(context.ownerDocument ?? context, budget)) if (!item.exit) order.set(item.node, order.size);
-    }
-    for (const step of rule.steps) {
-      const next = /* @__PURE__ */ new Set();
-      for (const root2 of nodes) {
-        if (!isDomNode(root2) || ![1, 9, 11].includes(root2.nodeType)) throw new Error("XPath \u89C4\u5219\u9700\u8981 HTML \u54CD\u5E94");
-        const candidates = [];
-        const add2 = (node2) => {
-          if (ignored.has(node2.localName?.toLowerCase()) || !matchesCompound(node2, step.match, budget)) return;
-          if (candidates.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-          candidates.push(node2);
-        };
-        if (step.axis === "descendant") {
-          for (const item of walk(root2, budget, (node2) => ignored.has(node2.localName?.toLowerCase()))) if (!item.exit) add2(item.node);
-        } else {
-          for (let node2 = step.axis === "child" ? root2.firstChild : root2.nextSibling; node2; node2 = node2.nextSibling) {
-            budget.spend();
-            add2(node2);
-          }
-        }
-        const last = /* @__PURE__ */ new Map();
-        if (step.last) for (const node2 of candidates) {
-          budget.spend();
-          last.set(node2.parentNode, node2);
-        }
-        for (const node2 of candidates) {
-          budget.spend();
-          if (step.last && last.get(node2.parentNode) !== node2) continue;
-          next.add(node2);
-          if (next.size > RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-        }
-      }
-      nodes = [...next].sort((a, b) => {
-        budget.spend();
-        return order.get(a) - order.get(b);
-      });
-    }
-    return nodes;
-  }
+  if (rule.kind === "xpath") return xpathSelect(rule.steps, context);
   for (const step of rule.steps) {
-    const next = [], seen = /* @__PURE__ */ new Set(), visited = /* @__PURE__ */ new Set();
+    const next = [], scanned = /* @__PURE__ */ new Set();
+    const indexed = step.index !== void 0;
     for (const root2 of nodes) {
       if (!isDomNode(root2) || ![1, 9, 11].includes(root2.nodeType)) throw new Error("CSS \u89C4\u5219\u9700\u8981 HTML \u54CD\u5E94");
-      const candidates = [];
-      const indexed = step.index !== void 0;
-      for (const item of walk(root2, budget, (node2) => ignored.has(node2.localName?.toLowerCase()) || !indexed && visited.has(node2) || !!step.children && node2.parentNode !== root2)) {
-        if (item.exit) continue;
-        const node2 = item.node;
-        if (visited.size >= RULE_LIMITS.nodes && !visited.has(node2)) throw new Error("DOM \u8282\u70B9\u9884\u7B97\u8D85\u9650");
-        visited.add(node2);
-        if (node2.nodeType !== 1 || !matches2(node2, step, budget)) continue;
-        if (candidates.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-        candidates.push(node2);
-        if (indexed && !step.exclude && step.index >= 0 && candidates.length > step.index) break;
+      if (!indexed && !step.range && !step.children && nodes.length > 1) {
+        if (covered(root2, scanned)) continue;
+        scanned.add(root2);
       }
-      const index = indexed ? step.index < 0 ? candidates.length + step.index : step.index : void 0;
-      const rangeStart = step.range ? step.range[0] < 0 ? candidates.length + step.range[0] : step.range[0] : 0;
-      const rangeEnd = step.range ? step.range[1] < 0 ? candidates.length + step.range[1] : step.range[1] : candidates.length - 1;
-      const order = step.range && rangeStart > rangeEnd ? [...candidates.keys()].reverse() : [...candidates.keys()];
-      for (const i3 of order) {
-        if (step.range && (i3 < Math.min(rangeStart, rangeEnd) || i3 > Math.max(rangeStart, rangeEnd))) continue;
-        budget.spend();
-        if (index !== void 0 && (step.exclude ? i3 === index : i3 !== index)) continue;
-        const node2 = candidates[i3];
-        if (!seen.has(node2)) {
-          if (next.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-          seen.add(node2);
-          next.push(node2);
-        }
+      const candidates = [];
+      const add2 = (node2) => {
+        if (node2.nodeType !== 1 || !matches2(node2, step)) return false;
+        if (!indexed && !step.range) next.push(node2);
+        else candidates.push(node2);
+        return indexed && !step.exclude && step.index >= 0 && candidates.length > step.index;
+      };
+      if (step.children) {
+        for (let child = root2.firstChild; child; child = child.nextSibling) if (!skipIgnored(child) && add2(child)) break;
+      } else {
+        for (const item of walk(root2, skipIgnored)) if (!item.exit && add2(item.node)) break;
+      }
+      if (!candidates.length) continue;
+      const offset2 = (index2) => index2 < 0 ? candidates.length + index2 : index2;
+      const index = indexed ? offset2(step.index) : void 0;
+      const start = step.range ? offset2(step.range[0]) : 0;
+      const end = step.range ? offset2(step.range[1]) : candidates.length - 1;
+      const reverse = start > end;
+      const low = Math.max(0, Math.min(start, end)), high = Math.min(candidates.length - 1, Math.max(start, end));
+      for (let i3 = reverse ? high : low; i3 >= low && i3 <= high; i3 += reverse ? -1 : 1) {
+        if (index === void 0 || (step.exclude ? i3 !== index : i3 === index)) next.push(candidates[i3]);
       }
     }
-    nodes = next;
+    nodes = nodes.length === 1 ? next : [...new Set(next)];
   }
   return nodes;
 }
 function extract(rule, context) {
+  const values = [];
   if (rule.kind === "combined") {
-    const values2 = [];
     for (const item of rule.rules) {
       const selected = extract(item, context);
-      values2.push(...selected);
+      for (const value of selected) values.push(value);
       if (rule.mode === "or" && selected.length) break;
     }
-    return values2;
+    return values;
   }
-  const budget = budgetFor(context), values = [];
   for (const node2 of select(rule, context)) {
     let text2;
-    if (rule.kind === "json") {
-      text2 = typeof node2 === "string" || typeof node2 === "number" ? String(node2) : "";
-      budget.output(text2.length);
-    } else if (["text", "html", "ownText", "textNodes"].includes(rule.output)) text2 = plain(node2, budget, rule.output === "ownText" || rule.output === "textNodes", rule.output === "textNodes");
-    else {
-      budget.spend(attributeWork.get(node2) ?? RULE_LIMITS.attributes);
-      text2 = node2.getAttribute?.(rule.output) ?? "";
-      budget.output(text2.length);
-    }
-    if (rule.replacement) text2 = replaceText(text2, rule.replacement, budget);
-    if (text2.trim()) values.push(text2.trim());
+    if (rule.kind === "json") text2 = typeof node2 === "string" || typeof node2 === "number" ? String(node2) : "";
+    else if (["text", "html", "ownText", "textNodes"].includes(rule.output)) text2 = plain(node2, rule.output === "ownText" || rule.output === "textNodes", rule.output === "textNodes");
+    else text2 = node2.getAttribute?.(rule.output) ?? "";
+    if (rule.replacement) text2 = replaceText(text2, rule.replacement);
+    const trimmed = text2.trim();
+    if (trimmed) values.push(trimmed);
   }
   return values;
 }
@@ -87487,6 +87422,9 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { Transform, Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 // node_modules/acorn/dist/acorn.mjs
 var astralIdentifierCodes = [509, 0, 227, 0, 150, 4, 294, 9, 1368, 2, 2, 1, 6, 3, 41, 2, 5, 0, 166, 1, 574, 3, 9, 9, 7, 9, 32, 4, 318, 1, 80, 3, 71, 10, 50, 3, 123, 2, 54, 14, 32, 10, 3, 1, 11, 3, 46, 10, 8, 0, 46, 9, 7, 2, 37, 13, 2, 9, 6, 1, 45, 0, 13, 2, 49, 13, 9, 3, 2, 11, 83, 11, 7, 0, 3, 0, 158, 11, 6, 9, 7, 3, 56, 1, 2, 6, 3, 1, 3, 2, 10, 0, 11, 1, 3, 6, 4, 4, 68, 8, 2, 0, 3, 0, 2, 3, 2, 4, 2, 0, 15, 1, 83, 17, 10, 9, 5, 0, 82, 19, 13, 9, 214, 6, 3, 8, 28, 1, 83, 16, 16, 9, 82, 12, 9, 9, 7, 19, 58, 14, 5, 9, 243, 14, 166, 9, 71, 5, 2, 1, 3, 3, 2, 0, 2, 1, 13, 9, 120, 6, 3, 6, 4, 0, 29, 9, 41, 6, 2, 3, 9, 0, 10, 10, 47, 15, 343, 9, 54, 7, 2, 7, 17, 9, 57, 21, 2, 13, 123, 5, 4, 0, 2, 1, 2, 6, 2, 0, 9, 9, 49, 4, 2, 1, 2, 4, 9, 9, 330, 3, 10, 1, 2, 0, 49, 6, 4, 4, 14, 10, 5350, 0, 7, 14, 11465, 27, 2343, 9, 87, 9, 39, 4, 60, 6, 26, 9, 535, 9, 470, 0, 2, 54, 8, 3, 82, 0, 12, 1, 19628, 1, 4178, 9, 519, 45, 3, 22, 543, 4, 4, 5, 9, 7, 3, 6, 31, 3, 149, 2, 1418, 49, 513, 54, 5, 49, 9, 0, 15, 0, 23, 4, 2, 14, 1361, 6, 2, 16, 3, 6, 2, 1, 2, 4, 101, 0, 161, 6, 10, 9, 357, 0, 62, 13, 499, 13, 245, 1, 2, 9, 726, 6, 110, 6, 6, 9, 4759, 9, 787719, 239];
@@ -93203,10 +93141,67 @@ var SourceRateLimiter = class {
 };
 
 // src/server/online/http.ts
-var HTTP_LIMITS = Object.freeze({ timeout: 1e4, bytes: 2 * 1024 * 1024, redirects: 3, addresses: 3, concurrent: 4, queue: 16 });
+var HTTP_LIMITS = Object.freeze({ timeout: 1e4, bytes: ONLINE_PAGE_BYTES, redirects: 3, addresses: 3, concurrent: 4, queue: 16 });
 var ConnectionFailure = class extends Error {
 };
+var CompressionError = class extends Error {
+};
+var ResponseSizeError = class extends Error {
+  constructor() {
+    super(`\u54CD\u5E94\u8D85\u8FC7 ${HTTP_LIMITS.bytes / (1024 * 1024)} MiB`);
+  }
+};
 var retryableConnectionErrors = /* @__PURE__ */ new Set(["ECONNRESET", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT", "EPIPE"]);
+async function readBody(response, signal) {
+  const encoding = response.headers["content-encoding"]?.trim().toLowerCase();
+  let decoder2;
+  switch (encoding) {
+    case void 0:
+    case "":
+    case "identity":
+      break;
+    case "x-gzip":
+    case "gzip":
+      decoder2 = createGunzip();
+      break;
+    case "deflate":
+      decoder2 = createInflate();
+      break;
+    case "br":
+      decoder2 = createBrotliDecompress();
+      break;
+    default:
+      response.destroy();
+      throw new CompressionError(`\u4E0D\u652F\u6301\u7684\u54CD\u5E94\u538B\u7F29\u683C\u5F0F\uFF1A${encoding}`);
+  }
+  let size = 0;
+  const chunks = [];
+  const sink = new Writable({ write(chunk, _encoding, done) {
+    size += chunk.length;
+    if (size > HTTP_LIMITS.bytes) return done(new ResponseSizeError());
+    chunks.push(chunk);
+    done();
+  } });
+  try {
+    if (decoder2) {
+      let wireBytes = 0;
+      const countWire = new Transform({ transform(chunk, _encoding, done) {
+        wireBytes += chunk.length;
+        if (wireBytes > HTTP_LIMITS.bytes) return done(new ResponseSizeError());
+        done(null, chunk);
+      } });
+      await pipeline(response, countWire, decoder2, sink, { signal });
+    } else {
+      await pipeline(response, sink, { signal });
+    }
+  } catch (error112) {
+    signal.throwIfAborted();
+    if (error112 instanceof ResponseSizeError) throw error112;
+    if (decoder2) throw new CompressionError("\u538B\u7F29\u54CD\u5E94\u635F\u574F\u6216\u4F20\u8F93\u4E0D\u5B8C\u6574", { cause: error112 });
+    throw new Error("\u54CD\u5E94\u4F20\u8F93\u4E2D\u65AD", { cause: error112 });
+  }
+  return Buffer.concat(chunks, size);
+}
 function publicAddress(address) {
   const family = isIP(address);
   if (family === 4) {
@@ -93271,13 +93266,21 @@ var SafeHttpClient = class {
       policy = { ...policy, headers };
       const initialProtocol = url3.protocol;
       const visited = /* @__PURE__ */ new Set();
+      let acceptEncoding = "gzip, deflate, br";
       for (let redirects = 0; ; redirects++) {
         controller.signal.throwIfAborted();
         if (!origins.includes(url3.origin)) throw new Error(`\u7981\u6B62\u8DE8\u57DF\u91CD\u5B9A\u5411\uFF1A${url3.origin} \u672A\u5728\u5141\u8BB8\u96C6\u5408\u4E2D`);
         if (initialProtocol === "https:" && url3.protocol !== "https:") throw new Error("\u7981\u6B62 HTTPS \u964D\u7EA7\u91CD\u5B9A\u5411");
         if (visited.has(url3.href)) throw new Error("\u68C0\u6D4B\u5230\u91CD\u5B9A\u5411\u5FAA\u73AF");
         visited.add(url3.href);
-        const result = await this.once(url3, controller.signal, body, policy);
+        let result;
+        try {
+          result = await this.once(url3, controller.signal, body, policy, acceptEncoding);
+        } catch (error112) {
+          if (!(error112 instanceof CompressionError) || body !== void 0 || acceptEncoding === "identity") throw error112;
+          acceptEncoding = "identity";
+          result = await this.once(url3, controller.signal, body, policy, acceptEncoding);
+        }
         if (result.location !== void 0) {
           if (redirects >= HTTP_LIMITS.redirects) throw new Error("\u91CD\u5B9A\u5411\u6B21\u6570\u8D85\u8FC7 3");
           if ([301, 302, 303].includes(result.redirectStatus)) body = void 0;
@@ -93324,7 +93327,7 @@ var SafeHttpClient = class {
       });
     } else this.active++;
   }
-  async once(url3, signal, body, policy) {
+  async once(url3, signal, body, policy, acceptEncoding) {
     const host = url3.hostname.replace(/^\[|\]$/g, "");
     const resolved = isIP(host) ? [{ address: host, family: isIP(host) }] : await this.abortable((this.dependencies.resolve ?? ((name) => dnsLookup(name, { all: true, verbatim: true })))(host), signal);
     signal.throwIfAborted();
@@ -93337,7 +93340,7 @@ var SafeHttpClient = class {
         await this.rates.wait(policy.sourceKey ?? url3.origin, policy.rate, signal);
         signal.throwIfAborted();
         policy.beforeRequest?.();
-        return await this.connect(url3, signal, pinned, body, policy);
+        return await this.connect(url3, signal, pinned, body, policy, acceptEncoding);
       } catch (error112) {
         if (!(error112 instanceof ConnectionFailure) || signal.aborted || body !== void 0) throw error112;
         failure2 = error112;
@@ -93345,14 +93348,14 @@ var SafeHttpClient = class {
     }
     throw failure2;
   }
-  connect(url3, signal, pinned, body, policy) {
+  connect(url3, signal, pinned, body, policy, acceptEncoding) {
     return new Promise((resolve4, reject) => {
       const options = {
         agent: false,
         method: body === void 0 ? "GET" : "POST",
         signal,
         maxHeaderSize: 16384,
-        headers: { ...!policy.headers?.accept ? { Accept: "text/html,application/json,text/plain" } : {}, "Accept-Encoding": "identity", ...!policy.headers?.["user-agent"] ? { "User-Agent": "Reader-Safe-Online/1" } : {}, ...policy.headers, ...body === void 0 ? {} : { "Content-Type": `application/x-www-form-urlencoded; charset=${policy.charset ?? "UTF-8"}`, "Content-Length": String(Buffer.byteLength(body)) } },
+        headers: { ...!policy.headers?.accept ? { Accept: "text/html,application/json,text/plain" } : {}, "Accept-Encoding": acceptEncoding, ...!policy.headers?.["user-agent"] ? { "User-Agent": "Reader-Safe-Online/1" } : {}, ...policy.headers, ...body === void 0 ? {} : { "Content-Type": `application/x-www-form-urlencoded; charset=${policy.charset ?? "UTF-8"}`, "Content-Length": String(Buffer.byteLength(body)) } },
         // Host/SNI/TLS retain the original hostname. Every connection uses only
         // the validated address, so a second DNS answer cannot rebind it.
         lookup: (_name, opts, callback) => opts?.all ? callback(null, [pinned]) : callback(null, pinned.address, pinned.family)
@@ -93376,14 +93379,9 @@ var SafeHttpClient = class {
           reject(new Error(`HTTP ${response.statusCode ?? "\u672A\u77E5"}\uFF1B\u672A\u7ED5\u8FC7\u8BBF\u95EE\u9650\u5236`));
           return;
         }
-        if (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity") {
-          response.destroy();
-          reject(new Error("\u9996\u7248\u62D2\u7EDD\u538B\u7F29\u54CD\u5E94\uFF08\u9632\u6B62\u89E3\u538B\u70B8\u5F39\uFF09"));
-          return;
-        }
         if (Number(response.headers["content-length"] ?? 0) > HTTP_LIMITS.bytes) {
           response.destroy();
-          reject(new Error("\u54CD\u5E94\u8D85\u8FC7 2 MiB"));
+          reject(new ResponseSizeError());
           return;
         }
         const type = response.headers["content-type"] ?? "";
@@ -93392,17 +93390,7 @@ var SafeHttpClient = class {
           reject(new Error("\u4E0D\u652F\u6301\u7684\u54CD\u5E94\u7C7B\u578B"));
           return;
         }
-        let size = 0;
-        const chunks = [];
-        response.on("data", (chunk) => {
-          size += chunk.length;
-          if (size > HTTP_LIMITS.bytes) {
-            response.destroy(new Error("\u54CD\u5E94\u8D85\u8FC7 2 MiB"));
-          } else chunks.push(chunk);
-        });
-        response.on("error", reject);
-        response.on("aborted", () => reject(new Error("\u54CD\u5E94\u4F20\u8F93\u4E2D\u65AD")));
-        response.on("end", () => resolve4({ bytes: Buffer.concat(chunks), type }));
+        readBody(response, signal).then((bytes) => resolve4({ bytes, type }), reject);
       });
       request.on("error", (error112) => reject(signal.aborted ? signal.reason : retryableConnectionErrors.has(error112.code ?? "") ? new ConnectionFailure("\u8FDE\u63A5\u5931\u8D25\uFF1B\u8BF7\u68C0\u67E5\u4E66\u6E90\u5730\u5740\u6216\u7A0D\u540E\u91CD\u8BD5") : new Error("\u8FDE\u63A5\u5931\u8D25\uFF1B\u8BF7\u68C0\u67E5\u4E66\u6E90\u5730\u5740\u6216\u7A0D\u540E\u91CD\u8BD5")));
       request.end(body);
@@ -93418,7 +93406,7 @@ var SafeHttpClient = class {
 };
 
 // src/server/online/script-syntax.ts
-var SCRIPT_LIMITS = Object.freeze({ code: 32768, memory: 16 * 1024 * 1024, stack: 512 * 1024, output: 2 * 1024 * 1024, variables: 32768, cpuMs: 500, commandMs: 2e3, sessionMs: 6e4, calls: 500, requests: 20, networkBytes: 8 * 1024 * 1024 });
+var SCRIPT_LIMITS = Object.freeze({ code: 32768, memory: 16 * 1024 * 1024, stack: 512 * 1024, output: 2 * 1024 * 1024, variables: 32768, cpuMs: 500, commandMs: 2e3, sessionMs: 6e4, requests: 20, networkBytes: 8 * 1024 * 1024 });
 function chain(input2) {
   if (input2.length > SCRIPT_LIMITS.code) throw new RuleError("blocked", "\u89C4\u5219\u8D85\u8FC7 32 Ki \u5B57\u7B26");
   const parts = [];
@@ -93502,12 +93490,15 @@ var RuleEvaluator = class {
   globals;
   saveScope = () => {
   };
-  steps = 0;
-  // Each bounded page owns its field work; a long directory must not exhaust
-  // a budget intended to stop one hostile document. CPU/session guards remain.
-  async beginPage() {
-    this.steps = 0;
-    await this.script.beginPage();
+  compiled = /* @__PURE__ */ new Map();
+  compile(input2, list2 = false) {
+    const key2 = (list2 ? "list:" : "text:") + input2;
+    let rule = this.compiled.get(key2);
+    if (!rule) {
+      rule = compileRule(input2, list2);
+      this.compiled.set(key2, rule);
+    }
+    return rule;
   }
   async interpolate(input2, context, preserveKeyPage = false, regexLiteral = false) {
     let output2 = "", end = 0;
@@ -93515,7 +93506,7 @@ var RuleEvaluator = class {
       output2 += input2.slice(end, match.index);
       const expression = match[1].trim();
       if (preserveKeyPage && ["key", "page"].includes(expression)) output2 += match[0];
-      else if (/^(?:@@|\$[.\[])/.test(expression)) output2 += extract(compileRule(expression.replace(/^@@/, "")), contextOf(context)).join("\n");
+      else if (/^(?:@@|\$[.\[])/.test(expression)) output2 += extract(this.compile(expression.replace(/^@@/, "")), contextOf(context)).join("\n");
       else {
         const value = text(await this.script.run(expression, data2(context), data2(context), this.globals));
         output2 += regexLiteral ? value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : value;
@@ -93533,7 +93524,7 @@ var RuleEvaluator = class {
     return this.interpolate(text(result), void 0, true);
   }
   async rule(input2, context, list2 = false) {
-    if (++this.steps > 15e3) throw Error("\u9636\u6BB5\u89C4\u5219\u6B21\u6570\u8D85\u9650");
+    if (!list2 && !/@js:|<js>|\{\{/i.test(input2)) return extract(this.compile(input2), contextOf(context));
     let result = context;
     const parts = chain(input2);
     for (let i3 = 0; i3 < parts.length; i3++) {
@@ -93549,7 +93540,7 @@ var RuleEvaluator = class {
           result = split < 0 ? expanded : this.replace(expanded.slice(0, split), expanded.slice(split));
         } else {
           const ctx = contextOf(result);
-          result = list2 ? select(compileRule(expanded, true), ctx, { strictJson: true }) : extract(compileRule(expanded), ctx);
+          result = list2 ? select(this.compile(expanded, true), ctx, { strictJson: true }) : extract(this.compile(expanded), ctx);
         }
       }
     }
@@ -93565,12 +93556,7 @@ var RuleEvaluator = class {
     return rows[0];
   }
   replace(value, rule) {
-    let work = 0, output2 = 0;
-    return replaceText(value, compileReplacement(rule), { spend(n = 1) {
-      if ((work += n) > 2e6) throw Error("\u66FF\u6362\u5DE5\u4F5C\u9884\u7B97\u8D85\u9650");
-    }, output(n) {
-      if ((output2 += n) > 4 * 1024 * 1024) throw Error("\u66FF\u6362\u8F93\u51FA\u8D85\u9650");
-    } });
+    return replaceText(value, compileReplacement(rule));
   }
   async clean(value, rule, context) {
     return this.replace(value, await this.interpolate(rule, context, false, true));
@@ -93579,7 +93565,7 @@ var RuleEvaluator = class {
 
 // src/server/online/import.ts
 var hash4 = (text2) => createHash8("sha256").update(text2).digest("hex");
-var SOURCE_LIMITS = Object.freeze({ bytes: 512 * 1024, sources: 50, stored: 100, chapters: 2e4 });
+var SOURCE_LIMITS = Object.freeze({ bytes: 512 * 1024, sources: 50, stored: 100 });
 var stageKeys = { search: "ruleSearch", detail: "ruleBookInfo", toc: "ruleToc", content: "ruleContent" };
 var fields = {
   search: ["bookList", "name", "author", "bookUrl"],
@@ -93738,7 +93724,6 @@ var ScriptSession = class {
   timer;
   reject;
   calls = 0;
-  callLimit = SCRIPT_LIMITS.calls;
   started = Date.now();
   budget = SCRIPT_LIMITS.cpuMs * 10;
   get shouldPause() {
@@ -93746,7 +93731,6 @@ var ScriptSession = class {
   }
   async beginPage() {
     this.calls = 0;
-    this.callLimit = 15e3;
     await this.recycle();
   }
   async recycle() {
@@ -93781,9 +93765,9 @@ var ScriptSession = class {
   async run(code, result, context, globals) {
     this.signal.throwIfAborted();
     if (this.dead) throw this.dead;
-    if (++this.calls > this.callLimit || Date.now() - this.started > SCRIPT_LIMITS.sessionMs || this.budget <= 0) throw new Error("\u811A\u672C\u64CD\u4F5C\u603B\u9884\u7B97\u8D85\u9650");
+    if (Date.now() - this.started > SCRIPT_LIMITS.sessionMs || this.budget <= 0) throw new Error("\u811A\u672C\u64CD\u4F5C\u603B\u9884\u7B97\u8D85\u9650");
     validateScript(code);
-    if (this.calls % 128 === 0) await this.recycle();
+    if (++this.calls % 128 === 0) await this.recycle();
     this.signal.throwIfAborted();
     if (this.dead) throw this.dead;
     if (!this.worker) {
@@ -93948,12 +93932,12 @@ function parseCatalogPackage(text2, readerVersion = "0.1.12") {
 import * as fs11 from "node:fs/promises";
 import { join as join13 } from "node:path";
 import { createHash as createHash10 } from "node:crypto";
-var PAGINATION_LIMITS = Object.freeze({ pages: 256, requests: 512, batchPages: 8, batchMs: 2e4, lifetimeMs: 24 * 60 * 6e4, entries: 16, checkpointBytes: 16 * 1024 * 1024, diskBytes: 64 * 1024 * 1024, tocBytes: 32 * 1024 * 1024, contentBytes: 8 * 1024 * 1024 });
+var PAGINATION_LIMITS = Object.freeze({ batchPages: 20, batchMs: 2e4, lifetimeMs: 24 * 60 * 6e4, entries: 16, diskBytes: 64 * 1024 * 1024 });
 var variables = external_exports.record(external_exports.string(), external_exports.string());
 var ruleStateSchema = external_exports.object({ variables, scopes: external_exports.record(external_exports.string(), variables) });
 var PaginationBoundaryError = class extends Error {
 };
-var checkpointSchema = external_exports.object({ version: external_exports.literal(1), updatedAt: external_exports.number(), pages: external_exports.number().int().min(0).max(PAGINATION_LIMITS.pages), next: external_exports.string().max(4096), visited: external_exports.array(external_exports.string().max(4096)).max(PAGINATION_LIMITS.pages * 2), fingerprints: external_exports.array(external_exports.string()).max(PAGINATION_LIMITS.pages), requests: external_exports.number().int().min(0).max(PAGINATION_LIMITS.requests + 1), bytes: external_exports.number().int().min(0), rules: ruleStateSchema.optional(), payload: external_exports.unknown() });
+var checkpointSchema = external_exports.object({ version: external_exports.literal(1), updatedAt: external_exports.number(), pages: external_exports.number().int().min(0), next: external_exports.string().max(4096), visited: external_exports.array(external_exports.string().max(4096)), fingerprints: external_exports.array(external_exports.string()), rules: ruleStateSchema.optional(), payload: external_exports.unknown() });
 var PaginationDraft = class {
   path;
   directory;
@@ -93963,7 +93947,6 @@ var PaginationDraft = class {
   }
   async read() {
     try {
-      if ((await fs11.stat(this.path)).size > PAGINATION_LIMITS.checkpointBytes) throw Error("\u5206\u9875\u7EED\u70B9\u8FC7\u5927\uFF1B\u8BF7\u91CD\u65B0\u52A0\u8F7D");
       const state = checkpointSchema.parse(JSON.parse(await fs11.readFile(this.path, "utf8")));
       if (Date.now() - state.updatedAt > PAGINATION_LIMITS.lifetimeMs) {
         await this.remove();
@@ -93977,7 +93960,6 @@ var PaginationDraft = class {
   }
   async save(state) {
     const bytes = JSON.stringify(checkpointSchema.parse({ ...state, updatedAt: Date.now() }));
-    if (Buffer.byteLength(bytes) > PAGINATION_LIMITS.checkpointBytes) throw Error("\u5206\u9875\u7EED\u70B9\u8D85\u8FC7 16 MiB\uFF1B\u672A\u4FDD\u5B58\u4E0D\u5B8C\u6574\u4E66\u7C4D");
     await fs11.mkdir(this.directory, { recursive: true, mode: 448 });
     const files = await Promise.all((await fs11.readdir(this.directory)).filter((name) => /^[a-f0-9]{64}\.json$/.test(name)).map(async (name) => {
       const path2 = join13(this.directory, name);
@@ -94007,7 +93989,7 @@ var PaginationDraft = class {
 var idSchema2 = external_exports.string().regex(/^[a-f0-9]{64}$/);
 var chapterSchema2 = external_exports.object({ id: idSchema2, title: external_exports.string().max(500), url: external_exports.string().max(4096) });
 var locatorSchema2 = external_exports.object({ chapter: external_exports.number().int().nonnegative(), paragraph: external_exports.number().int().nonnegative(), chapterId: idSchema2 });
-var recordSchema2 = external_exports.object({ version: external_exports.literal(1), id: idSchema2, sourceId: idSchema2, revision: idSchema2, url: external_exports.string(), tocUrl: external_exports.string(), tocCheckpoint: checkpointSchema.optional(), tocGeneration: external_exports.string().optional(), title: external_exports.string(), author: external_exports.string(), chapters: external_exports.array(chapterSchema2).min(1).max(SOURCE_LIMITS.chapters), locator: locatorSchema2, bookmarks: external_exports.array(external_exports.object({ id: external_exports.string(), locator: locatorSchema2, label: external_exports.string(), createdAt: external_exports.string() })).max(1e3), addedAt: external_exports.string(), lastReadAt: external_exports.string().optional() });
+var recordSchema2 = external_exports.object({ version: external_exports.literal(1), id: idSchema2, sourceId: idSchema2, revision: idSchema2, url: external_exports.string(), tocUrl: external_exports.string(), tocCheckpoint: checkpointSchema.optional(), tocGeneration: external_exports.string().optional(), title: external_exports.string(), author: external_exports.string(), chapters: external_exports.array(chapterSchema2).min(1), locator: locatorSchema2, bookmarks: external_exports.array(external_exports.object({ id: external_exports.string(), locator: locatorSchema2, label: external_exports.string(), createdAt: external_exports.string() })).max(1e3), addedAt: external_exports.string(), lastReadAt: external_exports.string().optional() });
 var missing5 = (error112) => error112?.code === "ENOENT";
 var err2 = (error112) => error112 instanceof Error ? error112.message : "\u8054\u7F51\u64CD\u4F5C\u5931\u8D25";
 var cleanTitle = (value) => value.replace(/\s+/g, " ").trim().slice(0, 500);
@@ -94171,9 +94153,7 @@ var OnlineSourceService = class {
     });
     return this.store.locked(`online-rule-${source.report.id}`, async () => {
       const controller = new AbortController(), abort = () => controller.abort(signal.reason);
-      let requests = 0, bytes = 0, priorRequests = 0, priorBytes = 0;
-      const paginated = stage === "toc" || stage === "content";
-      const totalBytes = stage === "toc" ? PAGINATION_LIMITS.tocBytes : PAGINATION_LIMITS.contentBytes;
+      let scriptRequests = 0, scriptBytes = 0;
       const origin = new URL(source.report.url).origin, origins = sourceOrigins(source.raw, source.report.url);
       const defaults = staticHeaders(source.raw.header), rate = parseRate(source.raw.concurrentRate);
       const statePath = join14(this.directory, `variables-${source.report.id}-${source.report.revision}.json`);
@@ -94184,7 +94164,7 @@ var OnlineSourceService = class {
         if (!missing5(error112)) throw new Error("\u4E66\u6E90\u53D8\u91CF\u5B58\u50A8\u635F\u574F");
       }
       const scope = globals?.chapter?.url ? `chapter:${globals.chapter.url}` : globals?.book?.bookUrl ? `book:${globals.book.bookUrl}` : "source";
-      const fetchPage = async (input2) => {
+      const fetchPage = async (input2, fromScript = false) => {
         controller.signal.throwIfAborted();
         await this.source(source.report.id, source.report.revision, source.generation);
         const request = searchRequest(input2, rules.globals.key ?? "", rules.globals.page ?? 1);
@@ -94196,8 +94176,7 @@ var OnlineSourceService = class {
           rate,
           sourceKey: source.report.id,
           beforeRequest: () => {
-            if (++requests + priorRequests > PAGINATION_LIMITS.requests && paginated) throw new PaginationBoundaryError("\u5206\u9875\u7D2F\u8BA1\u8BF7\u6C42\u8D85\u8FC7 512 \u6B21\uFF0C\u8BF7\u68C0\u67E5\u4E66\u6E90\u89C4\u5219");
-            if (requests > SCRIPT_LIMITS.requests) throw new Error("\u672C\u6279\u8BF7\u6C42\u8D85\u8FC7 20 \u6B21\uFF08\u542B\u811A\u672C\u3001\u91CD\u5B9A\u5411\u548C\u8FDE\u63A5\u91CD\u8BD5\uFF09");
+            if (fromScript && ++scriptRequests > SCRIPT_LIMITS.requests) throw new Error("\u811A\u672C\u8BF7\u6C42\u8D85\u8FC7 20 \u6B21\uFF08\u542B\u91CD\u5B9A\u5411\u548C\u8FDE\u63A5\u91CD\u8BD5\uFF09");
           }
         };
         const response = request.method === "POST" ? await this.http.post(url3, request.body, controller.signal, origin, policy) : await this.http.get(url3, controller.signal, origin, policy);
@@ -94209,9 +94188,7 @@ var OnlineSourceService = class {
             if (error112.message.includes("\u767B\u5F55\u5165\u53E3")) throw error112;
           }
         }
-        bytes += Buffer.byteLength(response.text);
-        if (paginated && bytes + priorBytes > totalBytes) throw new PaginationBoundaryError(`\u5206\u9875\u54CD\u5E94\u5408\u8BA1\u8D85\u8FC7 ${totalBytes / 1024 / 1024} MiB`);
-        if (bytes > SCRIPT_LIMITS.networkBytes) throw Error("\u672C\u6279\u54CD\u5E94\u5408\u8BA1\u8D85\u8FC7 8 MiB");
+        if (fromScript && (scriptBytes += Buffer.byteLength(response.text)) > SCRIPT_LIMITS.networkBytes) throw Error("\u811A\u672C\u54CD\u5E94\u5408\u8BA1\u8D85\u8FC7 8 MiB");
         const challengeSignals = response.text.replace(/\/cdn-cgi\/challenge-platform\/scripts\/jsd\/(?:main|api)\.js(?=[\s"'<>?#]|$)/gi, "");
         if (/<title[^>]*>\s*(?:Just a moment|Attention Required|人机验证|用户登录|会员登录)/i.test(response.text) || /(?:cf-chl-|challenge-platform)/i.test(challengeSignals)) throw Error("\u7F51\u7AD9\u8981\u6C42\u767B\u5F55\u6216\u4EBA\u673A\u9A8C\u8BC1\uFF1B\u672A\u7ED5\u8FC7\u8BBF\u95EE\u9650\u5236");
         return response;
@@ -94219,12 +94196,13 @@ var OnlineSourceService = class {
       signal.addEventListener("abort", abort, { once: true });
       if (signal.aborted) abort();
       const timer = setTimeout(() => controller.abort(new Error("\u89C4\u5219\u9636\u6BB5\u8D85\u65F6\uFF0C\u8BF7\u91CD\u8BD5")), SCRIPT_LIMITS.sessionMs);
-      const script = new ScriptSession(controller.signal, async (input2) => (await fetchPage(input2)).text);
+      const script = new ScriptSession(controller.signal, async (input2) => (await fetchPage(input2, true)).text);
       script.variables = Object.assign(/* @__PURE__ */ Object.create(null), saved.source, globals?.book?.bookUrl ? saved[`book:${globals.book.bookUrl}`] : {}, saved[scope]);
       const rules = new RuleEvaluator(script, { baseUrl: source.report.url, book: { origin, ...globals?.book }, source: { bookSourceUrl: source.report.url }, ...globals });
       const changedScopes = /* @__PURE__ */ Object.create(null);
       rules.saveScope = (scope2) => {
-        saved[scope2] = changedScopes[scope2] = { ...script.variables };
+        if (Object.keys(script.variables).length) saved[scope2] = changedScopes[scope2] = { ...script.variables };
+        else delete saved[scope2];
       };
       const control = {
         signal: controller.signal,
@@ -94239,11 +94217,6 @@ var OnlineSourceService = class {
           const state = { variables: { ...script.variables }, scopes: { ...changedScopes } };
           if (Buffer.byteLength(JSON.stringify(state)) > 1024 * 1024) throw Error("\u5206\u9875\u89C4\u5219\u72B6\u6001\u8D85\u8FC7 1 MiB");
           return state;
-        },
-        usage: () => ({ requests: priorRequests + requests, bytes: priorBytes + bytes }),
-        resumeUsage(count, size) {
-          priorRequests = count;
-          priorBytes = size;
         }
       };
       try {
@@ -94251,9 +94224,10 @@ var OnlineSourceService = class {
         const result = await work(rules, fetchPage, control);
         controller.signal.throwIfAborted();
         await this.source(source.report.id, source.report.revision, source.generation);
-        saved[scope] = { ...script.variables };
-        if (Object.keys(saved).length > SOURCE_LIMITS.chapters + 1 || Buffer.byteLength(JSON.stringify(saved)) > 1024 * 1024) throw Error("\u4E66\u6E90\u6301\u4E45\u53D8\u91CF\u8D85\u8FC7 20001 \u4F5C\u7528\u57DF / 1 MiB");
-        await atomicWrite(statePath, JSON.stringify(saved));
+        rules.saveScope(scope);
+        const variables2 = JSON.stringify(saved);
+        if (Buffer.byteLength(variables2) > 1024 * 1024) throw Error("\u4E66\u6E90\u6301\u4E45\u53D8\u91CF\u8D85\u8FC7 1 MiB");
+        await atomicWrite(statePath, variables2);
         await update2();
         return result;
       } catch (error112) {
@@ -94295,10 +94269,10 @@ var OnlineSourceService = class {
       throw new Error(`${stageKeys[stage]}.${field}\uFF1A${err2(error112)}`);
     }
   }
-  url(source, value, base, field) {
+  url(source, value, base, field, origins = sourceOrigins(source.raw, source.report.url)) {
     try {
-      if (field === "ruleToc.chapterUrl" && new URL(value, base).hash) throw new Error("\u9996\u7248\u4E0D\u652F\u6301\u4EE5 URL \u7247\u6BB5\u533A\u5206\u7AE0\u8282\uFF0C\u672A\u5408\u5E76\u8FD9\u4E9B\u7AE0\u8282");
-      return allowedUrl(value, base, sourceOrigins(source.raw, source.report.url));
+      if (field === "ruleToc.chapterUrl" && value.includes("#") && new URL(value, base).hash) throw new Error("\u9996\u7248\u4E0D\u652F\u6301\u4EE5 URL \u7247\u6BB5\u533A\u5206\u7AE0\u8282\uFF0C\u672A\u5408\u5E76\u8FD9\u4E9B\u7AE0\u8282");
+      return allowedUrl(value, base, origins);
     } catch (error112) {
       throw new Error(`${field}\uFF1A${err2(error112)}`);
     }
@@ -94331,7 +94305,6 @@ var OnlineSourceService = class {
         const url3 = this.url(source, (await this.values(rules, source, "search", "bookUrl", row, true))[0], response.url, "ruleSearch.bookUrl");
         results.set(url3, { sourceId, revision: source.report.revision, url: url3, title, author });
         rules.saveScope(`book:${url3}`);
-        if (results.size > 200) throw new Error("ruleSearch.bookList\uFF1A\u7ED3\u679C\u8D85\u8FC7 200 \u9879");
       }
       rules.script.variables = sourceVariables;
       return [...results.values()];
@@ -94358,28 +94331,21 @@ var OnlineSourceService = class {
       throw Error("\u5206\u9875\u7EED\u70B9\u635F\u574F\uFF0C\u5DF2\u6E05\u9664\u4E34\u65F6\u7EED\u70B9\uFF1B\u539F\u4E66\u7C4D\u4E0D\u53D8\uFF0C\u8BF7\u91CD\u8BD5");
     }
     let items = loaded?.success ? loaded.data : [];
-    checkpoint ??= { version: 1, updatedAt: Date.now(), pages: 0, next: start, visited: [], fingerprints: [], requests: 0, bytes: 0, payload: [] };
+    checkpoint ??= { version: 1, updatedAt: Date.now(), pages: 0, next: start, visited: [], fingerprints: [], payload: [] };
     const state = checkpoint;
     control.restore(state.rules);
-    control.resumeUsage(state.requests, state.bytes);
     const began = Date.now(), visited = new Set(state.visited), fingerprints = new Set(state.fingerprints);
     const label = stage === "toc" ? "\u76EE\u5F55" : "\u7AE0\u8282";
     const progress = () => ({ stage, pages: state.pages, items: items.length, resumable: true, paused: false });
-    const save = async () => {
-      Object.assign(state, control.usage());
-      await this.store.locked("online-pagination-drafts", () => draft.save(state));
-    };
     try {
       for (let batch = 0; state.next; batch++) {
         control.signal.throwIfAborted();
-        if (batch >= PAGINATION_LIMITS.batchPages || Date.now() - began >= PAGINATION_LIMITS.batchMs || batch > 0 && rules.script.shouldPause) {
+        if (batch > 0 && (Date.now() - began >= PAGINATION_LIMITS.batchMs || rules.script.shouldPause || batch >= PAGINATION_LIMITS.batchPages)) {
           throw new IncompleteLoadError(`${label}\u5C1A\u672A\u5B8C\u6210\uFF0C\u5DF2\u52A0\u8F7D ${state.pages} \u9875\u3001${items.length} ${stage === "toc" ? "\u7AE0" : "\u6BB5"}\u3002\u5DF2\u4FDD\u5B58\u7EED\u70B9\uFF0C\u53EF\u7EE7\u7EED\u52A0\u8F7D\uFF1B\u539F\u4E66\u7C4D\u548C\u9605\u8BFB\u8FDB\u5EA6\u672A\u6539\u52A8\u3002`, { ...progress(), paused: true });
         }
-        if (state.requests >= PAGINATION_LIMITS.requests) throw new PaginationBoundaryError("\u5206\u9875\u7D2F\u8BA1\u8BF7\u6C42\u5DF2\u8FBE 512 \u6B21\uFF0C\u8BF7\u68C0\u67E5\u4E66\u6E90\u89C4\u5219");
-        if (state.pages >= PAGINATION_LIMITS.pages) throw new PaginationBoundaryError("\u5206\u9875\u8D85\u8FC7 256 \u9875\u603B\u9884\u7B97\uFF0C\u8BF7\u68C0\u67E5\u4E66\u6E90\u4E0B\u4E00\u9875\u89C4\u5219");
         const url3 = this.url(source, state.next, start, `${stageKeys[stage]}.nextUrl`);
         if (visited.has(url3)) throw new PaginationBoundaryError("\u68C0\u6D4B\u5230\u5206\u9875\u5FAA\u73AF\uFF08\u91CD\u590D\u94FE\u63A5\uFF09");
-        await rules.beginPage();
+        await rules.script.beginPage();
         rules.globals.page = state.pages + 1;
         const response = await fetchPage(url3);
         if (response.url !== url3 && visited.has(response.url)) throw new PaginationBoundaryError("\u68C0\u6D4B\u5230\u5206\u9875\u5FAA\u73AF\uFF08\u91CD\u5B9A\u5411\u56DE\u5DF2\u8BFB\u53D6\u9875\u9762\uFF09");
@@ -94393,7 +94359,7 @@ var OnlineSourceService = class {
         if (links.length > 1) throw new PaginationBoundaryError(`${stageKeys[stage]}.${field}\uFF1A\u5339\u914D\u4E86\u591A\u4E2A\u4E0D\u540C\u4E0B\u4E00\u9875\uFF0C\u8BF7\u68C0\u67E5\u4E66\u6E90\u89C4\u5219`);
         const combined = merge3(items, values);
         if (stage === "toc" && combined.length === items.length) throw new PaginationBoundaryError("\u76EE\u5F55\u4E0B\u4E00\u9875\u6CA1\u6709\u65B0\u589E\u7AE0\u8282\uFF0C\u8BF7\u68C0\u67E5\u4E66\u6E90\u5206\u9875\u89C4\u5219");
-        schema2.parse(combined);
+        schema2.parse(values);
         control.signal.throwIfAborted();
         const snapshot = control.snapshot();
         visited.add(url3);
@@ -94401,11 +94367,11 @@ var OnlineSourceService = class {
         fingerprints.add(fingerprint);
         items = combined;
         Object.assign(state, { pages: state.pages + 1, next: links[0] ?? "", payload: items, visited: [...visited], fingerprints: [...fingerprints], rules: snapshot });
-        await save();
         if (continuation) {
           continuation.accept(state);
           return items;
         }
+        if (state.next) await this.store.locked("online-pagination-drafts", () => draft.save(state));
       }
       continuation?.accept(state);
       return items;
@@ -94414,28 +94380,29 @@ var OnlineSourceService = class {
         await draft.remove();
         throw new IncompleteLoadError(`${label}\u5C1A\u672A\u5B8C\u6210\uFF1A${err2(error112)}\u3002\u5DF2\u505C\u6B62\u5E76\u6E05\u9664\u4E34\u65F6\u7EED\u70B9\uFF0C\u672A\u8986\u76D6\u539F\u4E66\u7C4D\u6216\u7F13\u5B58\uFF1B\u8BF7\u66F4\u65B0\u4E66\u6E90\u540E\u91CD\u8BD5\u3002`, { ...progress(), resumable: false });
       }
-      if (state.pages) await save();
       if (error112 instanceof IncompleteLoadError) throw error112;
       throw new IncompleteLoadError(`${label}\u5C1A\u672A\u5B8C\u6210${state.pages ? `\uFF08\u5DF2\u4FDD\u7559 ${state.pages} \u9875\u7EED\u70B9\uFF09` : ""}\uFF1A${err2(error112)}\u3002\u539F\u4E66\u7C4D\u3001\u7F13\u5B58\u548C\u8FDB\u5EA6\u672A\u6539\u52A8\uFF1B\u53EF\u91CD\u8BD5\u7EE7\u7EED\uFF0C\u89C4\u5219\u9519\u8BEF\u8BF7\u66F4\u65B0\u4E66\u6E90\u3002`, progress());
     }
   }
   async toc(source, url3, signal, book, identity, continuation) {
     return this.tracked(source, "toc", signal, async (rules, fetchPage, control) => {
-      return this.pages(rules, fetchPage, control, source, "toc", this.url(source, url3, source.report.url, "tocUrl"), identity, external_exports.array(chapterSchema2).max(SOURCE_LIMITS.chapters), async (context, base) => {
-        const rows = await this.rows(rules, source, "toc", "chapterList", context), bookVariables = { ...rules.script.variables }, page = [];
+      return this.pages(rules, fetchPage, control, source, "toc", this.url(source, url3, source.report.url, "tocUrl"), identity, external_exports.array(chapterSchema2), async (context, base) => {
+        const rows = await this.rows(rules, source, "toc", "chapterList", context), page = [];
+        const origins = sourceOrigins(source.raw, source.report.url), initial = rules.script.variables;
+        const serialized = JSON.stringify(initial);
         for (const row of rows) {
+          if (page.length && page.length % 512 === 0) await yieldToEventLoop();
           control.signal.throwIfAborted();
-          rules.script.variables = { ...bookVariables };
-          const url4 = this.url(source, (await this.values(rules, source, "toc", "chapterUrl", row, true))[0], base, "ruleToc.chapterUrl");
+          rules.script.variables = initial;
+          const url4 = this.url(source, (await this.values(rules, source, "toc", "chapterUrl", row, true))[0], base, "ruleToc.chapterUrl", origins);
           page.push({ id: hash4(url4), url: url4, title: cleanTitle((await this.values(rules, source, "toc", "chapterName", row, true))[0]) });
-          if (JSON.stringify(rules.script.variables) !== JSON.stringify(bookVariables)) rules.saveScope(`chapter:${url4}`);
+          if (rules.script.variables !== initial && JSON.stringify(rules.script.variables) !== serialized) rules.saveScope(`chapter:${url4}`);
         }
-        rules.script.variables = bookVariables;
+        rules.script.variables = initial;
         return page;
       }, (previous, page) => {
         const chapters = new Map(previous.map((chapter) => [chapter.id, chapter]));
         for (const chapter of page) if (!chapters.has(chapter.id)) chapters.set(chapter.id, chapter);
-        if (chapters.size > SOURCE_LIMITS.chapters) throw new PaginationBoundaryError("\u76EE\u5F55\u8D85\u8FC7 20000 \u7AE0\u603B\u9884\u7B97");
         return [...chapters.values()];
       }, continuation);
     }, { book });
@@ -94482,7 +94449,7 @@ var OnlineSourceService = class {
   }
   async cached(book, chapterId) {
     try {
-      return external_exports.array(external_exports.string()).min(1).max(5e4).parse(JSON.parse(await fs12.readFile(this.cachePath(book, chapterId), "utf8")));
+      return external_exports.array(external_exports.string()).min(1).parse(JSON.parse(await fs12.readFile(this.cachePath(book, chapterId), "utf8")));
     } catch (error112) {
       if (missing5(error112)) return void 0;
       throw new Error("\u7AE0\u8282\u7F13\u5B58\u635F\u574F\uFF1B\u672A\u8986\u76D6\u539F\u7F13\u5B58");
@@ -94490,7 +94457,7 @@ var OnlineSourceService = class {
   }
   async asDetail(book, chapterId = book.locator.chapterId) {
     const paragraphs = await this.cached(book, chapterId);
-    return { summary: this.summary(book), bookmarks: book.bookmarks, document: { id: book.id, title: book.title, author: book.author, format: "online", tocComplete: !book.tocCheckpoint?.next, warnings: ["Legado \u6709\u754C\u89C4\u5219\u517C\u5BB9\uFF1B\u6B63\u6587\u6309\u7AE0\u52A0\u8F7D\uFF0C\u5728\u7EBF\u8FDB\u5EA6\u6309\u76EE\u5F55\u7AE0\u8282\u4F30\u7B97\u3002\u641C\u7D22\u4EC5\u9650\u5F53\u524D\u7AE0\u8282\uFF0C\u4E0D\u5305\u542B\u5176\u4ED6\u5DF2\u7F13\u5B58\u7AE0\u8282\uFF0C\u4E0D\u81EA\u52A8\u4E0B\u8F7D\u5168\u4E66\u3002"], chapters: book.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, paragraphs: chapter.id === chapterId ? paragraphs ?? [] : [], loaded: chapter.id === chapterId && !!paragraphs })) } };
+    return { summary: this.summary(book), bookmarks: book.bookmarks, document: { id: book.id, title: book.title, author: book.author, format: "online", tocComplete: !book.tocCheckpoint?.next, warnings: [], chapters: book.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, paragraphs: chapter.id === chapterId ? paragraphs ?? [] : [], loaded: chapter.id === chapterId && !!paragraphs })) } };
   }
   async add(detail2, signal) {
     const source = await this.source(detail2.sourceId, detail2.revision);
@@ -94568,16 +94535,17 @@ var OnlineSourceService = class {
     if (await this.cached(book, chapterId)) return this.asDetail(book, chapterId);
     const source = await this.source(book.sourceId, book.revision);
     const paragraphs = await this.tracked(source, "content", signal, async (rules, fetchPage, control) => {
-      return this.pages(rules, fetchPage, control, source, "content", chapter.url, [id2, chapterId, lifecycle], external_exports.array(external_exports.string()).max(5e4), async (context) => {
+      return this.pages(rules, fetchPage, control, source, "content", chapter.url, [id2, chapterId, lifecycle], external_exports.array(external_exports.string()), async (context) => {
         const page = [];
-        for (const value of await this.values(rules, source, "content", "content", context, true)) page.push(...value.split(/\n+/).map((p2) => p2.trim()).filter(Boolean));
+        for (const value of await this.values(rules, source, "content", "content", context, true)) {
+          for (const line of value.split(/\n+/)) {
+            const paragraph = line.trim();
+            if (paragraph) page.push(paragraph);
+          }
+        }
         if (!page.length) throw Error("ruleContent.content\uFF1A\u6B63\u6587\u4E3A\u7A7A");
         return page;
-      }, (previous, page) => {
-        const combined = [...previous, ...page];
-        if (combined.length > 5e4 || combined.reduce((bytes, value) => bytes + Buffer.byteLength(value), 0) > 4 * 1024 * 1024) throw new PaginationBoundaryError("\u7AE0\u8282\u8D85\u8FC7 4 MiB / 50000 \u6BB5\u603B\u9884\u7B97");
-        return combined;
-      });
+      }, (previous, page) => previous.concat(page));
     }, { book: { origin: new URL(source.report.url).origin, bookUrl: book.url, name: book.title, author: book.author, durChapterTitle: chapter.title }, chapter: { title: chapter.title, url: chapter.url, index: book.chapters.indexOf(chapter) } });
     await this.store.locked("online-sources", () => this.store.locked(`online-${id2}`, async () => {
       signal.throwIfAborted();
@@ -94617,9 +94585,10 @@ var OnlineSourceService = class {
         const known = new Set(chapters.map((c) => c.id));
         for (const chapter of current2.chapters) if (!known.has(chapter.id)) chapters.push(chapter);
       }
+      const positions = new Map(chapters.map((chapter, index) => [chapter.id, index]));
       const align = (loc) => {
-        const chapter = chapters.findIndex((c) => c.id === loc.chapterId);
-        if (chapter < 0) throw new Error("\u65B0\u76EE\u5F55\u7F3A\u5C11\u8FDB\u5EA6\u6216\u4E66\u7B7E\u7AE0\u8282\uFF1B\u65E7\u76EE\u5F55\u5DF2\u4FDD\u7559");
+        const chapter = positions.get(loc.chapterId);
+        if (chapter === void 0) throw new Error("\u65B0\u76EE\u5F55\u7F3A\u5C11\u8FDB\u5EA6\u6216\u4E66\u7B7E\u7AE0\u8282\uFF1B\u65E7\u76EE\u5F55\u5DF2\u4FDD\u7559");
         return { ...loc, chapter };
       };
       current2.locator = align(current2.locator);
@@ -94776,7 +94745,7 @@ var clean2 = (s) => s.replace(/\s+/g, " ").trim();
 var tag = (el) => el.tagName.toLowerCase().split(":").pop();
 var decoder = new TextDecoder("utf-8", { fatal: true });
 var maxNodes = 1e5;
-var maxDepth = 96;
+var maxDepth2 = 96;
 var maxCss = 512 * 1024;
 var elements = new Set("p div span section article main aside header footer h1 h2 h3 h4 h5 h6 blockquote pre code kbd samp var em strong b i u s del ins small sub sup abbr cite q dfn mark ruby rt rp rb ul ol li dl dt dd table caption colgroup col thead tbody tfoot tr th td hr br a img figure figcaption".split(" "));
 var forbidden = new Set("script iframe frame frameset object embed form input textarea button select option link meta base style template noscript canvas audio video source track".split(" "));
@@ -94971,7 +94940,7 @@ var EpubArchive = class {
     let count = 0;
     const walk2 = (node2, depth) => {
       const nodeId = ++count;
-      if (count > maxNodes || depth > maxDepth) throw Error("EPUB chapter exceeds structural limits");
+      if (count > maxNodes || depth > maxDepth2) throw Error("EPUB chapter exceeds structural limits");
       if (node2.nodeType === 3) return [node2.textContent ?? ""];
       if (node2.nodeType !== 1) return [];
       const el = node2, name = tag(el);
@@ -95134,6 +95103,7 @@ var EpubService = class {
   }
   async open(id2) {
     const { detail: detail2, rich, archive } = await this.read(id2), state = stateFor(rich, detail2, archive);
+    state.appearance = epubAppearance(await this.store.settings());
     const legacy = detail2.summary.locator, section = archive.package.sections.find((x2) => x2.legacyChapter === legacy.chapter), paras = detail2.document.chapters[legacy.chapter]?.paragraphs ?? [];
     return { package: archive.package, state, ...!state.location && section ? { legacyLocation: { resource: section.path, exact: paras[legacy.paragraph] ?? "", prefix: paras[legacy.paragraph - 1] ?? "", suffix: paras[legacy.paragraph + 1] ?? "" } } : {} };
   }
@@ -95185,12 +95155,9 @@ var EpubService = class {
     });
   }
   async settings(id2, appearance) {
-    const archive = await this.archive(id2);
-    return this.store.updateEpub(id2, (raw, book) => {
-      const state = stateFor(raw, book, archive);
-      state.appearance = epubAppearanceSchema.parse(appearance);
-      return { state, result: { saved: true } };
-    });
+    await this.store.assertActive(id2);
+    await this.store.saveEpubSettings(epubAppearanceSchema.parse(appearance));
+    return { saved: true };
   }
   async syncBookmarks(id2, changes) {
     const archive = await this.archive(id2);
@@ -95237,7 +95204,7 @@ var locator2 = external_exports.object({ chapter: external_exports.number().int(
 var id = external_exports.string().regex(/^[a-f0-9]{64}$/);
 var requestId = external_exports.string().uuid();
 var onlineResult = external_exports.object({ sourceId: id, revision: id, title: external_exports.string().max(500), author: external_exports.string().max(500), url: external_exports.string().max(4096) }).strict();
-var settingsSchema2 = external_exports.object({ theme: external_exports.enum(["system", "light", "sepia", "dark"]), fontSize: external_exports.number().min(14).max(36), lineHeight: external_exports.number().min(1.3).max(2.6), lineWidth: external_exports.number().min(420).max(960), fontFamily: external_exports.enum(["serif", "sans"]) }).strict();
+var settingsSchema2 = readerSettingsSchema;
 var MAX_FILE = 64 * 1024 * 1024;
 var MAX_CHUNK = 256 * 1024;
 var TTL = 15 * 60 * 1e3;
@@ -119767,7 +119734,7 @@ var OpenAIFileEntrypointInputSchema = external_exports2.object({
 });
 
 // src/server/mcp.ts
-var VERSION = "0.3.7";
+var VERSION = "0.3.14";
 var UI_URI = `ui://reader/v${VERSION}/bookshelf.html`;
 function isPreviousUiVersion(value) {
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) return false;
@@ -121951,7 +121918,7 @@ function json4(response, code, value) {
   response.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   response.end(JSON.stringify(value));
 }
-async function readBody(request) {
+async function readBody2(request) {
   const chunks = [];
   let size = 0;
   if (Number(request.headers["content-length"] ?? 0) > MAX_BODY) throw new Error("\u8BF7\u6C42\u8FC7\u5927");
@@ -121993,7 +121960,7 @@ function createReaderHttpServer(service2, htmlPath) {
           json4(response, 415, { error: "\u9700\u8981 application/json" });
           return;
         }
-        const body = await readBody(request);
+        const body = await readBody2(request);
         if (pathname === "/api/tool") {
           if (request.headers["x-reader-client"] !== "preview") {
             json4(response, 403, { error: "\u7F3A\u5C11 Reader \u5BA2\u6237\u7AEF\u6807\u8BC6" });
