@@ -61,10 +61,17 @@ scripts/           构建、验收、预览和打包工具
 distribution/      安装器、原生启动器、运行时固定版本和第三方声明
 docs/              使用、架构、版本、设计与历史验收文档
 tools/ui-lab/      可复用静态原型预览工具
+tools/devkit/      独立维护的原生插件 UI 操作 skill（试用）
 experiments/epub/  原创样本与 EPUB 选型实验
 ```
 
 数据流和信任边界见 [架构说明](ARCHITECTURE.md)。生产笔记与阅读状态由服务持久化；设计实验室使用演示数据，不与正式书库共享状态。
+
+## 在 Codex 中操作 Reader
+
+在当前聊天侧栏打开 Reader 后，可使用项目级 `$plugin-ui` skill 查看和操作该页面。通用内容暂放在 [tools/devkit](../tools/devkit/README.md) 独立目录中试用，项目级入口只负责加载它。
+
+Dev Kit 复用原生 `mcpapps`，没有额外运行时。它面向已经打开的真实插件页面；现有 `inspect-reader` skill 继续负责隔离预览和构建产物检查。
 
 ## 环境变量
 

@@ -3,6 +3,8 @@ name: inspect-reader
 description: Inspect the production Reader UI in an isolated development library and retain reproducible UI evidence.
 ---
 
+若目标是 Codex 中已经打开的 Reader 页面，使用 [plugin-ui](../plugin-ui/SKILL.md)。本 skill 用于隔离预览与构建产物检查。
+
 Use the repository's existing preview, native MCP server and AppBridge test harness:
 
 ```powershell

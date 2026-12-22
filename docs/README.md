@@ -27,6 +27,7 @@
 | [Windows 单包交付](WINDOWS_DELIVERY.md) | 构建、打包、验收、安装与恢复 |
 | [本地更新方案](LOCAL_UPDATES.md) | 无需重启 Codex 的交付流程、Windows 限制与后续替代方案 |
 | [UI 原型工具](../tools/ui-lab/README.md) | 静态交互原型和图文文档预览 |
+| [Dev Kit（试用）](../tools/devkit/README.md) | 通过原生 mcpapps 操作当前聊天已打开的插件 UI |
 
 ## 版本与设计
 
