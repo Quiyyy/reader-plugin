@@ -27,15 +27,21 @@ for(const mode of ['visual','source'])test(`${mode}: Tab assigns a Bot or insert
   const saved=await openNote(page,request,mode,middle);
   if(mode==='source')await expect(editor).toHaveValue(middle);
   else await expect(editor).toHaveText(middle);
-  // Approach from the end so the picker cannot match just the first word of
-  // a multi-word Bot name while selectionchange is still being dispatched.
-  await editor.press('ControlOrMeta+A');
+  // Place the caret inside the second word without depending on how the OS
+  // collapses a full-document selection in contenteditable.
+  await editor.focus();
   await expect(picker).toHaveCount(0);
-  await editor.press('ArrowRight');
-  for(let step=middle.length;step>offset;step--)await editor.press('ArrowLeft');
-  await expect.poll(()=>editor.evaluate(el=>el instanceof HTMLTextAreaElement?el.selectionStart:window.getSelection()?.focusOffset)).toBe(offset);
+  if(mode==='source'){
+    // Let the textarea's real keyup update React's selection state.
+    await editor.evaluate((el,at)=>(el as HTMLTextAreaElement).setSelectionRange(at,at),offset-1);
+    await page.keyboard.press('ArrowRight');
+  }else{
+    await editor.evaluate((el,at)=>window.getSelection()!.collapse(el.querySelector('p')!.firstChild!,at),offset);
+  }
   await expect(picker.getByRole('option',{name:new RegExp(bot.name)})).toHaveAttribute('aria-selected','true');
-  await editor.press('Tab');
+  await expect(editor).toBeFocused();
+  expect(await editor.evaluate(el=>el instanceof HTMLTextAreaElement?el.selectionStart:window.getSelection()?.focusOffset)).toBe(offset);
+  await page.keyboard.press('Tab');
   await expect.poll(async()=>(await rpc(request,'reader_note_get',{id:saved.id})).body.replace(/\s+/g,' ').trim()).toBe('前文 后文');
 });
 
