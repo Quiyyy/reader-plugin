@@ -143,7 +143,7 @@ describe('bounded, resumable long directories and chapters', () => {
     expect(book.document.chapters[0].paragraphs).toHaveLength(25);
     expect(book.document.chapters[0].paragraphs.at(-1)).toBe('Original paragraph on page 25.');
     expect(f.requests.filter(path => path.startsWith('/chapter/'))).toHaveLength(25);
-  });
+  }, 30_000); // Includes 25 HTTP requests, durable checkpoints and a restart on Windows ARM.
 
   it('keeps a good book, progress and bookmarks intact while refreshing; retries only the failed page', async () => {
     const f = await setup({ pages: 1 });
