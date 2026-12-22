@@ -22209,9 +22209,12 @@ var RE2JS = class RE2JS2 {
   }
 };
 
+// src/shared/online.ts
+var ONLINE_PAGE_BYTES = 8 * 1024 * 1024;
+
 // src/server/online/replacement.ts
 var expressions = /* @__PURE__ */ new Map();
-var REPLACEMENT_LIMITS = Object.freeze({ pattern: 512, replacement: 512, input: 131072, output: 262144, matches: 512, expressions: 64, program: 1024 });
+var REPLACEMENT_LIMITS = Object.freeze({ pattern: 512, replacement: 512, expressions: 64, program: 1024 });
 function boundedPattern(pattern) {
   for (const match of pattern.matchAll(/(?<!\\)\{([^}]*)\}/g)) {
     if (!/^\d{1,2}(?:,\d{1,2})?$/.test(match[1])) throw Error("\u8BA1\u6570\u91CD\u590D\u4EC5\u652F\u6301 0\u201399 \u7684\u6709\u9650\u533A\u95F4");
@@ -22255,28 +22258,18 @@ function compileReplacement(value) {
   if (expression instanceof Error) throw expression;
   return { expression, replacement };
 }
-function replaceText(value, rule, budget) {
-  if (value.length > REPLACEMENT_LIMITS.input) throw new Error("\u66FF\u6362\u8F93\u5165\u8D85\u8FC7 128 Ki \u5B57\u7B26");
+function replaceText(value, rule) {
   const { expression, replacement } = rule, matcher = expression.matcher(value);
-  const chunks = [];
-  let length = 0, offset2 = 0, count = 0;
-  const append4 = (part) => {
-    length += part.length;
-    if (length > REPLACEMENT_LIMITS.output) throw new Error("\u66FF\u6362\u8F93\u51FA\u8D85\u8FC7 256 Ki \u5B57\u7B26");
-    budget.output(part.length);
-    chunks.push(part);
-  };
+  const groups = /\$\d/.test(replacement);
+  let output = "", offset2 = 0;
   try {
-    for (; ; ) {
-      budget.spend((value.length + 1) * expression.programSize());
-      if (!matcher.find()) break;
-      if (++count > REPLACEMENT_LIMITS.matches) throw new Error("\u66FF\u6362\u5339\u914D\u6B21\u6570\u8D85\u8FC7 512");
-      append4(value.slice(offset2, matcher.start()));
-      append4(replacement.replace(/\$(\d)/g, (_m, index) => matcher.group(Number(index)) ?? ""));
+    while (matcher.find()) {
+      output += value.slice(offset2, matcher.start());
+      output += groups ? replacement.replace(/\$(\d)/g, (_m, index) => matcher.group(Number(index)) ?? "") : replacement;
       offset2 = matcher.end();
+      if (output.length - offset2 > ONLINE_PAGE_BYTES) throw new Error("\u4E66\u6E90\u66FF\u6362\u751F\u6210\u7684\u989D\u5916\u6587\u672C\u8FC7\u5927");
     }
-    append4(value.slice(offset2));
-    return chunks.join("");
+    return output + value.slice(offset2);
   } finally {
     expression.reset();
   }
@@ -22297,33 +22290,8 @@ var invalid = (message) => {
   throw new RuleError("invalid", message);
 };
 var forbiddenKeys = /* @__PURE__ */ new Set(["__proto__", "prototype", "constructor"]);
-var RULE_LIMITS = Object.freeze({ bytes: 2 * 1024 * 1024, nodes: 2e4, depth: 128, attributes: 128, name: 128, attributeValue: 8192, imageDataAttribute: 65536, results: 1e4, work: 2e6, text: 4 * 1024 * 1024 });
-var Budget = class {
-  work = 0;
-  text = 0;
-  spend(amount = 1) {
-    this.work += amount;
-    if (this.work > RULE_LIMITS.work) throw new Error("\u89C4\u5219\u540C\u6B65\u5DE5\u4F5C\u9884\u7B97\u8D85\u9650");
-  }
-  output(length) {
-    this.text += length;
-    if (this.text > RULE_LIMITS.text) throw new Error("\u89C4\u5219\u6587\u672C\u8F93\u51FA\u9884\u7B97\u8D85\u9650");
-  }
-};
-var budgets = /* @__PURE__ */ new WeakMap();
-var attributeWork = /* @__PURE__ */ new WeakMap();
+var maxDepth = 128;
 var isDomNode = (value) => value instanceof Node3;
-function budgetFor(context) {
-  if (context && typeof context === "object" && budgets.has(context)) return budgets.get(context);
-  const owner = isDomNode(context) ? context.ownerDocument ?? context : context;
-  if (!owner || typeof owner !== "object") return new Budget();
-  let budget = budgets.get(owner);
-  if (!budget) {
-    budget = new Budget();
-    budgets.set(owner, budget);
-  }
-  return budget;
-}
 var outputs = /* @__PURE__ */ new Set(["text", "ownText", "textNodes", "html", "href", "src", "content", "title", "value", "alt", "onclick", "data-bid", "data-src"]);
 function cssStep(selector, index, exclude = false) {
   const compounds = [], relations = [];
@@ -22444,10 +22412,8 @@ function compileRule(input, list2 = false) {
   return { kind: "css", steps, output, replacement };
 }
 function documentContext(body) {
-  if (Buffer.byteLength(body) > RULE_LIMITS.bytes) throw new Error("\u89C4\u5219\u8F93\u5165\u8D85\u8FC7 2 MiB");
-  const budget = new Budget();
   if (/^\s*[\[{]/.test(body)) {
-    let depth2 = 0, tokens2 = 0, quoted = false, escaped = false;
+    let depth = 0, quoted = false, escaped = false;
     for (const char of body) {
       if (quoted) {
         if (escaped) escaped = false;
@@ -22457,92 +22423,52 @@ function documentContext(body) {
       }
       if (char === '"') quoted = true;
       else if (char === "{" || char === "[") {
-        if (++depth2 > RULE_LIMITS.depth || ++tokens2 > RULE_LIMITS.nodes) throw new Error("JSON \u7ED3\u6784\u9884\u7B97\u8D85\u9650");
-      } else if (char === "}" || char === "]") depth2--;
-      else if (char === "," || char === ":") {
-        if (++tokens2 > RULE_LIMITS.nodes) throw new Error("JSON \u7ED3\u6784\u9884\u7B97\u8D85\u9650");
-      }
+        if (++depth > maxDepth) throw new Error("JSON \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
+      } else if (char === "}" || char === "]") depth--;
     }
-    let root;
     try {
-      root = JSON.parse(body);
+      return JSON.parse(body);
     } catch {
       throw new Error("\u54CD\u5E94\u4E0D\u662F\u6709\u6548 JSON");
     }
-    const stack = [root];
-    while (stack.length) {
-      const value = stack.pop();
-      if (!value || typeof value !== "object") continue;
-      budgets.set(value, budget);
-      for (const key2 of Object.keys(value)) if (value[key2] && typeof value[key2] === "object") stack.push(value[key2]);
-    }
-    return root;
   }
-  let tokens = 0;
-  for (const char of body) if ((char === "<" || char === "&") && ++tokens > RULE_LIMITS.nodes * 2) throw new Error("HTML \u6807\u8BB0/\u5B9E\u4F53\u9884\u7B97\u8D85\u9650");
-  let depth = 0, nodes = 0, attributes = 0, tag = "";
-  const node = () => {
-    if (++nodes > RULE_LIMITS.nodes) throw new Error("DOM \u8282\u70B9\u9884\u7B97\u8D85\u9650");
-  };
+  const tags = [];
+  let hasTables = false, implied = 0;
   new Parser({
     onopentagname(name) {
-      node();
-      attributes = 0;
-      tag = name.toLowerCase();
-      if (name.length > RULE_LIMITS.name) throw new Error("DOM \u540D\u79F0\u9884\u7B97\u8D85\u9650");
-      if (++depth > RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
-    },
-    onattribute(name, value) {
-      node();
-      if (++attributes > RULE_LIMITS.attributes) throw new Error("\u5355\u4E2A\u5143\u7D20\u5C5E\u6027\u8D85\u8FC7 128 \u9879");
-      const bitmap = value.length <= RULE_LIMITS.imageDataAttribute && tag === "img" && name.toLowerCase() === "src" && /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(value);
-      if (name.length > RULE_LIMITS.name || value.length > (bitmap ? RULE_LIMITS.imageDataAttribute : RULE_LIMITS.attributeValue)) throw new Error("DOM \u5C5E\u6027\u957F\u5EA6\u9884\u7B97\u8D85\u9650");
+      if (name === "table") hasTables = true;
+      if (name === "tr" && tags.at(-1) === "table") implied++;
+      if (tags.push(name) + implied > maxDepth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
     },
     onclosetag() {
-      depth--;
-    },
-    ontext: node,
-    oncomment: node,
-    onprocessinginstruction: node
-  }, { lowerCaseAttributeNames: false, decodeEntities: true, xmlMode: false }).end(body);
+      if (tags.pop() === "tr" && tags.at(-1) === "table") implied--;
+    }
+  }, { lowerCaseAttributeNames: false, decodeEntities: false, xmlMode: false }).end(body);
   const document = new DOMParser().parseFromString(body, "text/html");
+  if (!hasTables) return document;
   for (const table of document.querySelectorAll("table")) {
     let group;
-    for (const child of [...table.childNodes]) {
-      budget.spend();
+    for (let child = table.firstChild; child; ) {
+      const next = child.nextSibling;
       if (child.nodeType === 1 && child.localName === "tr") {
         if (!group) {
-          node();
           group = document.createElement("tbody", {});
           table.insertBefore(group, child);
         }
         group.appendChild(child);
       } else if (child.nodeType === 1) group = void 0;
       else if (group) group.appendChild(child);
+      child = next;
     }
   }
-  const pending2 = [{ node: document, depth: 0 }];
-  while (pending2.length) {
-    const item = pending2.pop();
-    budget.spend();
-    if (item.depth > RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
-    if (item.node.nodeType === 1) {
-      const count = item.node.attributes.length;
-      budget.spend(count);
-      attributeWork.set(item.node, count + 1);
-    }
-    for (const child of item.node.childNodes) pending2.push({ node: child, depth: item.depth + (child.nodeType === 1 ? 1 : 0) });
-  }
-  budgets.set(document, budget);
   return document;
 }
 var ignored = /* @__PURE__ */ new Set(["script", "style", "iframe", "object", "embed", "svg", "form", "noscript"]);
 var blocks = /* @__PURE__ */ new Set(["p", "div", "li", "h1", "h2", "h3", "section", "article"]);
-function* walk(root, budget, skip = () => false) {
+function* walk(root, skip = () => false) {
   let node = root.nodeType === 9 ? root.documentElement ?? root.firstChild : root.firstChild, depth = 1;
   while (node) {
-    budget.spend();
-    if (depth > RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
+    if (depth > maxDepth && node.nodeType === 1) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
     let prune = skip(node);
     if (!prune) yield { node, exit: false };
     if (!prune && node.firstChild) {
@@ -22551,7 +22477,6 @@ function* walk(root, budget, skip = () => false) {
       continue;
     }
     while (node && node !== root) {
-      budget.spend();
       if (!prune) yield { node, exit: true };
       if (node.nextSibling) {
         node = node.nextSibling;
@@ -22564,33 +22489,35 @@ function* walk(root, budget, skip = () => false) {
     if (node === root) break;
   }
 }
-function matchesCompound(node, compound, budget) {
-  budget.spend();
+function matchesCompound(node, compound) {
   if (node.nodeType !== 1 || compound.tag && compound.tag !== "*" && node.localName.toLowerCase() !== compound.tag) return false;
   for (const attribute2 of compound.attributes) {
-    budget.spend(attributeWork.get(node) ?? RULE_LIMITS.attributes);
     const value = node.getAttribute(attribute2.name);
     let matched = value !== null;
     if (matched && attribute2.value !== void 0) {
-      budget.spend(value.length);
-      matched = attribute2.word ? value.split(/\s+/).includes(attribute2.value) : attribute2.suffix ? value.endsWith(attribute2.value) : value === attribute2.value;
+      matched = attribute2.word ? value === attribute2.value || node.classList.contains(attribute2.value) : attribute2.suffix ? value.endsWith(attribute2.value) : value === attribute2.value;
     }
     if (attribute2.negate ? matched : !matched) return false;
   }
   if (compound.text) {
-    const value = plain(node, budget, true).replace(/\s+/g, " ");
-    budget.spend(value.length + compound.text.value.length);
+    const value = plain(node, true).replace(/\s+/g, " ");
     if (compound.text.exact ? value !== compound.text.value : !value.includes(compound.text.value)) return false;
   }
   return true;
 }
-function matches2(node, step, budget) {
-  if (step.compounds.length === 1) return matchesCompound(node, step.compounds[0], budget);
-  if (!matchesCompound(node, step.compounds[step.compounds.length - 1], budget)) return false;
+function matches2(node, step) {
+  if (step.compounds.length === 1) return matchesCompound(node, step.compounds[0]);
+  if (!matchesCompound(node, step.compounds[step.compounds.length - 1])) return false;
+  if (step.compounds.length === 2) {
+    for (let parent = node.parentNode; parent?.nodeType === 1; parent = parent.parentNode) {
+      if (matchesCompound(parent, step.compounds[0])) return true;
+      if (step.relations[0] === ">") break;
+    }
+    return false;
+  }
   const ancestry = [];
   for (let current3 = node; current3?.nodeType === 1; current3 = current3.parentNode) {
-    budget.spend();
-    if (ancestry.length >= RULE_LIMITS.depth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
+    if (ancestry.length >= maxDepth) throw new Error("DOM \u6DF1\u5EA6\u8D85\u8FC7 128 \u5C42");
     ancestry.push(current3);
   }
   let previous = new Array(step.compounds.length).fill(false);
@@ -22598,18 +22525,16 @@ function matches2(node, step, budget) {
   const ancestor = new Array(step.compounds.length).fill(false);
   for (let j = ancestry.length - 1; j >= 0; j--) {
     for (let i2 = 0; i2 < current2.length; i2++) {
-      budget.spend();
-      current2[i2] = (i2 === 0 || (step.relations[i2 - 1] === ">" ? previous[i2 - 1] : ancestor[i2 - 1])) && matchesCompound(ancestry[j], step.compounds[i2], budget);
+      current2[i2] = (i2 === 0 || (step.relations[i2 - 1] === ">" ? previous[i2 - 1] : ancestor[i2 - 1])) && matchesCompound(ancestry[j], step.compounds[i2]);
     }
     for (let i2 = 0; i2 < current2.length; i2++) ancestor[i2] ||= current2[i2];
     [previous, current2] = [current2, previous];
   }
   return previous[previous.length - 1];
 }
-function plain(node, budget, own = false, textNodes = false) {
+function plain(node, own = false, textNodes = false) {
   const chunks = [];
   const append4 = (text) => {
-    budget.output(text.length);
     chunks.push(text);
   };
   if (!node?.nodeType) {
@@ -22617,14 +22542,13 @@ function plain(node, budget, own = false, textNodes = false) {
   } else if (!ignored.has(node.localName?.toLowerCase())) {
     if (own) {
       for (let child = node.firstChild; child; child = child.nextSibling) {
-        budget.spend();
         if (child.nodeType === 3) {
           append4(child.nodeValue ?? "");
           if (textNodes) append4("\n");
         }
       }
     } else {
-      for (const item of walk(node, budget, (child) => ignored.has(child.localName?.toLowerCase()))) {
+      for (const item of walk(node, skipIgnored)) {
         if (!item.exit && (item.node.nodeType === 3 || item.node.nodeType === 4)) append4(item.node.nodeValue ?? "");
         else if (!item.exit && item.node.localName === "br" || item.exit && blocks.has(item.node.localName)) append4("\n");
       }
@@ -22632,142 +22556,126 @@ function plain(node, budget, own = false, textNodes = false) {
   }
   return chunks.join("").replace(/\r/g, "").trim();
 }
+function covered(root, roots) {
+  for (let parent = root.parentNode; parent; parent = parent.parentNode) if (roots.has(parent)) return true;
+  return false;
+}
+var skipIgnored = (node) => ignored.has(node.localName?.toLowerCase());
+function xpathSelect(steps, context) {
+  if (!isDomNode(context) || ![1, 9, 11].includes(context.nodeType)) throw new Error("XPath \u89C4\u5219\u9700\u8981 HTML \u54CD\u5E94");
+  let nodes = [context];
+  for (const step of steps) {
+    const matched = [];
+    const last = /* @__PURE__ */ new Map();
+    const add2 = (node) => {
+      if (skipIgnored(node) || !matchesCompound(node, step.match)) return;
+      if (step.last) last.set(node.parentNode, node);
+      matched.push(node);
+    };
+    const scanned = /* @__PURE__ */ new Set();
+    for (const root of nodes) {
+      if (step.axis === "descendant") {
+        if (covered(root, scanned)) continue;
+        scanned.add(root);
+        for (const item of walk(root, skipIgnored)) if (!item.exit) add2(item.node);
+      } else {
+        if (step.axis === "following-sibling") {
+          if (scanned.has(root.parentNode)) continue;
+          scanned.add(root.parentNode);
+        }
+        for (let node = step.axis === "child" ? root.firstChild : root.nextSibling; node; node = node.nextSibling) add2(node);
+      }
+    }
+    if (nodes.length > 1 && step.axis !== "descendant" && matched.length > 1) {
+      const wanted = new Set(matched);
+      matched.length = 0;
+      for (const item of walk(context, skipIgnored)) if (!item.exit && wanted.has(item.node)) matched.push(item.node);
+    }
+    nodes = step.last ? matched.filter((node) => last.get(node.parentNode) === node) : matched;
+  }
+  return nodes;
+}
 function select(rule, context, options = {}) {
   if (rule.kind === "combined") {
-    const values = [];
+    const values = /* @__PURE__ */ new Set();
     for (const item of rule.rules) {
       const selected = select(item, context, options);
-      values.push(...selected);
-      if (values.length > RULE_LIMITS.results) throw Error("\u7EC4\u5408\u7ED3\u679C\u8D85\u9650");
+      for (const node of selected) values.add(node);
       if (rule.mode === "or" && selected.length) break;
     }
-    return [...new Set(values)];
+    return [...values];
   }
-  const budget = budgetFor(context);
   let nodes = [context];
   if (rule.kind === "json") {
     if (options.strictJson && isDomNode(context)) throw new Error("JSONPath \u5217\u8868\u89C4\u5219\u9700\u8981 JSON \u54CD\u5E94");
     for (const key2 of rule.path) {
       const next = [];
-      const add2 = (value) => {
-        budget.spend();
-        if (next.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-        next.push(value);
-      };
       for (const node of nodes) {
-        budget.spend();
         if (key2 === "*") {
-          if (Array.isArray(node)) for (const value of node) add2(value);
+          if (Array.isArray(node)) for (const value of node) next.push(value);
           else if (options.strictJson) throw new Error("JSONPath \u5217\u8868\u901A\u914D\u7B26\u9700\u8981\u6570\u7EC4");
-        } else if (node !== null && typeof node === "object" && Object.hasOwn(node, key2)) add2(node[key2]);
+        } else if (node !== null && typeof node === "object" && Object.hasOwn(node, key2)) next.push(node[key2]);
         else if (options.strictJson && !(typeof key2 === "number" && Array.isArray(node))) throw new Error(`JSONPath \u5217\u8868\u8DEF\u5F84\u7F3A\u5C11\u5B57\u6BB5\u6216\u7D22\u5F15\uFF1A${key2}`);
       }
       nodes = next;
     }
     return nodes;
   }
-  if (rule.kind === "xpath") {
-    const order = /* @__PURE__ */ new Map();
-    if (isDomNode(context)) {
-      for (const item of walk(context.ownerDocument ?? context, budget)) if (!item.exit) order.set(item.node, order.size);
-    }
-    for (const step of rule.steps) {
-      const next = /* @__PURE__ */ new Set();
-      for (const root of nodes) {
-        if (!isDomNode(root) || ![1, 9, 11].includes(root.nodeType)) throw new Error("XPath \u89C4\u5219\u9700\u8981 HTML \u54CD\u5E94");
-        const candidates = [];
-        const add2 = (node) => {
-          if (ignored.has(node.localName?.toLowerCase()) || !matchesCompound(node, step.match, budget)) return;
-          if (candidates.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-          candidates.push(node);
-        };
-        if (step.axis === "descendant") {
-          for (const item of walk(root, budget, (node) => ignored.has(node.localName?.toLowerCase()))) if (!item.exit) add2(item.node);
-        } else {
-          for (let node = step.axis === "child" ? root.firstChild : root.nextSibling; node; node = node.nextSibling) {
-            budget.spend();
-            add2(node);
-          }
-        }
-        const last = /* @__PURE__ */ new Map();
-        if (step.last) for (const node of candidates) {
-          budget.spend();
-          last.set(node.parentNode, node);
-        }
-        for (const node of candidates) {
-          budget.spend();
-          if (step.last && last.get(node.parentNode) !== node) continue;
-          next.add(node);
-          if (next.size > RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-        }
-      }
-      nodes = [...next].sort((a, b) => {
-        budget.spend();
-        return order.get(a) - order.get(b);
-      });
-    }
-    return nodes;
-  }
+  if (rule.kind === "xpath") return xpathSelect(rule.steps, context);
   for (const step of rule.steps) {
-    const next = [], seen = /* @__PURE__ */ new Set(), visited = /* @__PURE__ */ new Set();
+    const next = [], scanned = /* @__PURE__ */ new Set();
+    const indexed = step.index !== void 0;
     for (const root of nodes) {
       if (!isDomNode(root) || ![1, 9, 11].includes(root.nodeType)) throw new Error("CSS \u89C4\u5219\u9700\u8981 HTML \u54CD\u5E94");
-      const candidates = [];
-      const indexed = step.index !== void 0;
-      for (const item of walk(root, budget, (node) => ignored.has(node.localName?.toLowerCase()) || !indexed && visited.has(node) || !!step.children && node.parentNode !== root)) {
-        if (item.exit) continue;
-        const node = item.node;
-        if (visited.size >= RULE_LIMITS.nodes && !visited.has(node)) throw new Error("DOM \u8282\u70B9\u9884\u7B97\u8D85\u9650");
-        visited.add(node);
-        if (node.nodeType !== 1 || !matches2(node, step, budget)) continue;
-        if (candidates.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-        candidates.push(node);
-        if (indexed && !step.exclude && step.index >= 0 && candidates.length > step.index) break;
+      if (!indexed && !step.range && !step.children && nodes.length > 1) {
+        if (covered(root, scanned)) continue;
+        scanned.add(root);
       }
-      const index = indexed ? step.index < 0 ? candidates.length + step.index : step.index : void 0;
-      const rangeStart = step.range ? step.range[0] < 0 ? candidates.length + step.range[0] : step.range[0] : 0;
-      const rangeEnd = step.range ? step.range[1] < 0 ? candidates.length + step.range[1] : step.range[1] : candidates.length - 1;
-      const order = step.range && rangeStart > rangeEnd ? [...candidates.keys()].reverse() : [...candidates.keys()];
-      for (const i2 of order) {
-        if (step.range && (i2 < Math.min(rangeStart, rangeEnd) || i2 > Math.max(rangeStart, rangeEnd))) continue;
-        budget.spend();
-        if (index !== void 0 && (step.exclude ? i2 === index : i2 !== index)) continue;
-        const node = candidates[i2];
-        if (!seen.has(node)) {
-          if (next.length >= RULE_LIMITS.results) throw new Error("\u89C4\u5219\u7ED3\u679C\u8D85\u8FC7 10000 \u9879");
-          seen.add(node);
-          next.push(node);
-        }
+      const candidates = [];
+      const add2 = (node) => {
+        if (node.nodeType !== 1 || !matches2(node, step)) return false;
+        if (!indexed && !step.range) next.push(node);
+        else candidates.push(node);
+        return indexed && !step.exclude && step.index >= 0 && candidates.length > step.index;
+      };
+      if (step.children) {
+        for (let child = root.firstChild; child; child = child.nextSibling) if (!skipIgnored(child) && add2(child)) break;
+      } else {
+        for (const item of walk(root, skipIgnored)) if (!item.exit && add2(item.node)) break;
+      }
+      if (!candidates.length) continue;
+      const offset2 = (index2) => index2 < 0 ? candidates.length + index2 : index2;
+      const index = indexed ? offset2(step.index) : void 0;
+      const start = step.range ? offset2(step.range[0]) : 0;
+      const end = step.range ? offset2(step.range[1]) : candidates.length - 1;
+      const reverse = start > end;
+      const low = Math.max(0, Math.min(start, end)), high = Math.min(candidates.length - 1, Math.max(start, end));
+      for (let i2 = reverse ? high : low; i2 >= low && i2 <= high; i2 += reverse ? -1 : 1) {
+        if (index === void 0 || (step.exclude ? i2 !== index : i2 === index)) next.push(candidates[i2]);
       }
     }
-    nodes = next;
+    nodes = nodes.length === 1 ? next : [...new Set(next)];
   }
   return nodes;
 }
 function extract(rule, context) {
+  const values = [];
   if (rule.kind === "combined") {
-    const values2 = [];
     for (const item of rule.rules) {
       const selected = extract(item, context);
-      values2.push(...selected);
+      for (const value of selected) values.push(value);
       if (rule.mode === "or" && selected.length) break;
     }
-    return values2;
+    return values;
   }
-  const budget = budgetFor(context), values = [];
   for (const node of select(rule, context)) {
     let text;
-    if (rule.kind === "json") {
-      text = typeof node === "string" || typeof node === "number" ? String(node) : "";
-      budget.output(text.length);
-    } else if (["text", "html", "ownText", "textNodes"].includes(rule.output)) text = plain(node, budget, rule.output === "ownText" || rule.output === "textNodes", rule.output === "textNodes");
-    else {
-      budget.spend(attributeWork.get(node) ?? RULE_LIMITS.attributes);
-      text = node.getAttribute?.(rule.output) ?? "";
-      budget.output(text.length);
-    }
-    if (rule.replacement) text = replaceText(text, rule.replacement, budget);
-    if (text.trim()) values.push(text.trim());
+    if (rule.kind === "json") text = typeof node === "string" || typeof node === "number" ? String(node) : "";
+    else if (["text", "html", "ownText", "textNodes"].includes(rule.output)) text = plain(node, rule.output === "ownText" || rule.output === "textNodes", rule.output === "textNodes");
+    else text = node.getAttribute?.(rule.output) ?? "";
+    if (rule.replacement) text = replaceText(text, rule.replacement);
+    const trimmed = text.trim();
+    if (trimmed) values.push(trimmed);
   }
   return values;
 }
@@ -28396,7 +28304,7 @@ function encodeParameter(value, charset = "utf-8") {
 }
 
 // src/server/online/script-syntax.ts
-var SCRIPT_LIMITS = Object.freeze({ code: 32768, memory: 16 * 1024 * 1024, stack: 512 * 1024, output: 2 * 1024 * 1024, variables: 32768, cpuMs: 500, commandMs: 2e3, sessionMs: 6e4, calls: 500, requests: 20, networkBytes: 8 * 1024 * 1024 });
+var SCRIPT_LIMITS = Object.freeze({ code: 32768, memory: 16 * 1024 * 1024, stack: 512 * 1024, output: 2 * 1024 * 1024, variables: 32768, cpuMs: 500, commandMs: 2e3, sessionMs: 6e4, requests: 20, networkBytes: 8 * 1024 * 1024 });
 
 // src/server/online/script-worker.ts
 var port = parentPort;
