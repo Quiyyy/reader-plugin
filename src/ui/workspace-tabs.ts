@@ -16,7 +16,7 @@ export interface Split {kind:'split';id:string;axis:'horizontal'|'vertical';rati
 export type LayoutNode = TabGroup | Split;
 export interface TabLayout {version:1;tabs:WorkspaceTab[];root:LayoutNode;focused:string;}
 export type DropEdge = 'center'|'left'|'right'|'top'|'bottom';
-export const workspaceChrome = {tabHeight:36,toolbarHeight:40,statusHeight:32,dividerSize:1,dividerHitSize:9} as const;
+export const workspaceChrome = {tabHeight:36,toolbarHeight:40,statusHeight:32,minPaneHeight:200,dividerSize:1,dividerHitSize:9} as const;
 export const layoutStorageKey = 'reader-workspace-tabs-v1';
 export const pageTitle = (target:PageTarget) => ({library:'书库',notes:'笔记',search:'搜索',online:'在线找书',trash:'回收站',book:'阅读',note:'未命名笔记'})[target.kind];
 export const pageKey = (target:PageTarget) => target.kind==='book' ? `book:${target.bookId}:${target.sourceId??''}` : target.kind==='note' ? `note:${target.noteId}` : target.kind;
@@ -74,21 +74,23 @@ export function resizeSplit(node:LayoutNode,id:string,ratio:number):LayoutNode {
   return node.id===id?{...node,ratio:Math.max(.1,Math.min(.9,ratio))}:{...node,first:resizeSplit(node.first,id,ratio),second:resizeSplit(node.second,id,ratio)};
 }
 export interface Rect {x:number;y:number;width:number;height:number;}
-export function minimumSize(node:LayoutNode):{width:number;height:number} {
-  if(node.kind==='group')return {width:260,height:200};
-  const a=minimumSize(node.first),b=minimumSize(node.second);
+export function minimumSize(node:LayoutNode,minPaneHeight:number=workspaceChrome.minPaneHeight):{width:number;height:number} {
+  if(node.kind==='group')return {width:260,height:minPaneHeight};
+  const a=minimumSize(node.first,minPaneHeight),b=minimumSize(node.second,minPaneHeight);
   return node.axis==='horizontal'?{width:a.width+b.width+workspaceChrome.dividerSize,height:Math.max(a.height,b.height)}:{width:Math.max(a.width,b.width),height:a.height+b.height+workspaceChrome.dividerSize};
 }
-export function layoutRects(root:LayoutNode,width:number,height:number) {
+export function layoutRects(root:LayoutNode,viewportWidth:number,viewportHeight:number,minPaneHeight:number=workspaceChrome.minPaneHeight) {
+  const min=minimumSize(root,minPaneHeight);
+  const width=Math.max(viewportWidth,min.width),height=Math.max(viewportHeight,min.height);
   const panes:Array<{group:TabGroup;rect:Rect}>=[],dividers:Array<{split:Split;rect:Rect;parent:Rect;min:number;max:number}>=[];
   const visit=(node:LayoutNode,rect:Rect)=>{
     if(node.kind==='group'){panes.push({group:node,rect});return;}
-    const gap=workspaceChrome.dividerSize,horizontal=node.axis==='horizontal',size=(horizontal?rect.width:rect.height)-gap,a=minimumSize(node.first),b=minimumSize(node.second),min=(horizontal?a.width:a.height)/size,max=1-(horizontal?b.width:b.height)/size;
+    const gap=workspaceChrome.dividerSize,horizontal=node.axis==='horizontal',size=(horizontal?rect.width:rect.height)-gap,a=minimumSize(node.first,minPaneHeight),b=minimumSize(node.second,minPaneHeight),min=(horizontal?a.width:a.height)/size,max=1-(horizontal?b.width:b.height)/size;
     const first=Math.round(size*Math.max(min,Math.min(max,node.ratio))),second=size-first;
     dividers.push({split:node,parent:rect,min,max,rect:horizontal?{...rect,x:rect.x+first,width:gap}:{...rect,y:rect.y+first,height:gap}});
     visit(node.first,horizontal?{...rect,width:first}:{...rect,height:first});visit(node.second,horizontal?{...rect,x:rect.x+first+gap,width:second}:{...rect,y:rect.y+first+gap,height:second});
   };
-  visit(root,{x:0,y:0,width,height});return {panes,dividers};
+  visit(root,{x:0,y:0,width,height});return {width,height,panes,dividers};
 }
 const nodeSchema:z.ZodType<LayoutNode>=z.lazy(()=>z.discriminatedUnion('kind',[
   z.object({kind:z.literal('group'),id:z.string().uuid(),tabs:z.array(z.string().uuid()).min(1).max(100),active:z.string().uuid()}),
